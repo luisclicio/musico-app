@@ -1,0 +1,4 @@
+# The first `nsh test` builds a headless runner at opt-level 3; with every core
+# at once it runs out of memory on a 16 GB machine.
+[build]
+jobs = 4
