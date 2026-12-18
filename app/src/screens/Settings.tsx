@@ -13,7 +13,7 @@ export function Settings(props: { store: Store }) {
   return (
     <Scroll class="flex-1" fadingEdgeLength={{ start: 12 }}>
       <View class="flex-row flex-wrap gap-8 px-6 pb-6">
-        <View class="min-w-72 flex-1 gap-8">
+        <View class="min-w-0 shrink grow basis-96 gap-8">
           <Group
             title="Pastas da biblioteca"
             description="As músicas dessas pastas e das subpastas formam a biblioteca. Mudanças no disco entram sozinhas."
@@ -38,7 +38,7 @@ export function Settings(props: { store: Store }) {
                 )}
               </Each>
             </View>
-            <View class={`flex-row gap-2 px-4 py-3 ${store.folders().length ? "border-t border-border" : ""}`}>
+            <View class={`flex-row flex-wrap gap-2 px-4 py-3 ${store.folders().length ? "border-t border-border" : ""}`}>
               <Button label="Adicionar pasta" icon="folder-plus" onPress={() => dialog.set({ kind: "add-folder" })} />
               <Button
                 label="Atualizar biblioteca"
@@ -61,7 +61,7 @@ export function Settings(props: { store: Store }) {
           </Group>
         </View>
 
-        <View class="min-w-72 flex-1 gap-8">
+        <View class="min-w-0 shrink grow basis-96 gap-8">
           <Group title="Aparência">
             <SettingRow
               label="Tema"
