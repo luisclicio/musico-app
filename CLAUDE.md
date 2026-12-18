@@ -19,6 +19,19 @@ So far there is a real playback engine, the bridge and a minimal player screen. 
   - `src/PlayerScreen.tsx`: the screen.
   - `src/Demo.tsx`: the entry the headless tests open.
 
+## nsh skills
+
+`.claude/skills/nsh` and `.claude/skills/nsh-design-guides` are nsh's official skills, copied from the `v0.10.1` tag. Update them when nsh is upgraded.
+- Read `nsh` before any nsh work. This app is in mixed mode, so start with `references/mixed.md`.
+- Read `nsh-design-guides` before any UI work.
+
+Rules from them that the app follows:
+- Theme tokens are defined in `nsh.json` `"theme"`, never as raw hex in screens.
+- A styled `src/ui/` layer is built before the screens.
+- Each screen's motion inventory goes in `app/DESIGN.md`.
+
+One deliberate deviation: our nshm lives in `crates/` instead of `ext/`, so it can share the Cargo workspace with the core.
+
 ## Commands
 
 - Core tests: `cargo test -p musico-core`. Run a single test with `cargo test -p musico-core <name>`.
