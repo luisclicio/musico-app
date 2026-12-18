@@ -47,6 +47,8 @@ pub struct PlayerState {
     /// The queue plays in a random order.
     pub shuffle: bool,
     pub repeat: RepeatMode,
+    /// Changes whenever the tracks after the current one do (`upcoming()`).
+    pub queue_version: f64,
 }
 
 impl From<&State> for PlayerState {
@@ -70,6 +72,7 @@ impl From<&State> for PlayerState {
                 Repeat::All => RepeatMode::All,
                 Repeat::One => RepeatMode::One,
             },
+            queue_version: s.queue_version as f64,
         }
     }
 }
@@ -98,6 +101,7 @@ pub struct Player {
     states: Option<UnboundedReceiver<State>>,
     listeners: Vec<Callback<PlayerState>>,
     last: PlayerState,
+    upcoming: Vec<u32>,
 }
 
 #[class]
@@ -117,7 +121,7 @@ impl Player {
         let engine = Engine::spawn(queue, Duration::from_millis(250), backend, move |s| {
             let _ = tx.send(s.clone());
         });
-        Player { engine, states: Some(rx), listeners: Vec::new(), last: PlayerState::default() }
+        Player { engine, states: Some(rx), listeners: Vec::new(), last: PlayerState::default(), upcoming: Vec::new() }
     }
 
     /// The user's music folder (XDG `MUSIC`, else `~/Music`).
@@ -172,9 +176,11 @@ impl Player {
     pub async fn listen(this: Instance<Self>) {
         let Some(mut states) = this.with_mut(|p| p.states.take()) else { return };
         while let Some(state) = states.recv().await {
+            let upcoming: Vec<u32> = state.upcoming.iter().map(|&i| i as u32).collect();
             let state = PlayerState::from(&state);
             this.with_mut(|p| {
                 p.last = state.clone();
+                p.upcoming = upcoming;
                 for listener in &p.listeners {
                     listener.post(state.clone());
                 }
@@ -210,5 +216,26 @@ impl Player {
     /// Jumps to `seconds` into the track.
     pub fn seek(&self, seconds: f64) {
         self.engine.send(Command::Seek(Duration::from_secs_f64(seconds.max(0.0))));
+    }
+
+    /// Queue indexes (of the list given to `playQueue`) of the tracks after
+    /// the current one, in play order; reread when `queueVersion` changes.
+    pub fn upcoming(&self) -> Vec<u32> {
+        self.upcoming.clone()
+    }
+
+    /// Takes the track at `at` in `upcoming()` out of what plays next.
+    pub fn remove_upcoming(&self, at: u32) {
+        self.engine.send(Command::RemoveUpcoming(at as usize));
+    }
+
+    /// Moves the track at `from` in `upcoming()` to `to`.
+    pub fn move_upcoming(&self, from: u32, to: u32) {
+        self.engine.send(Command::MoveUpcoming { from: from as usize, to: to as usize });
+    }
+
+    /// Leaves nothing to play after the current track.
+    pub fn clear_upcoming(&self) {
+        self.engine.send(Command::ClearUpcoming);
     }
 }

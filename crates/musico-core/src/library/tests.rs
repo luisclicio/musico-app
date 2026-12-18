@@ -251,3 +251,22 @@ fn duplicates_are_the_same_song_and_keep_the_copy_with_a_cover() {
     let ids: Vec<_> = without_duplicates(tracks).iter().map(|t| t.id).collect();
     assert_eq!(ids, [2, 3, 4], "2 has the cover; 3 is another length; 5 copies 4");
 }
+
+#[test]
+fn a_cover_gives_its_main_hue_and_a_gray_one_none() {
+    let dir = tempfile::tempdir().unwrap();
+    let orange = dir.path().join("o.png");
+    let mut img = image::RgbImage::from_pixel(40, 40, image::Rgb([240, 165, 90]));
+    for x in 0..8 {
+        for y in 0..40 {
+            img.put_pixel(x, y, image::Rgb([60, 90, 200]));
+        }
+    }
+    img.save(&orange).unwrap();
+    let (hue, sat) = accent(&orange).unwrap();
+    assert!((20.0..40.0).contains(&hue), "orange, got {hue}");
+    assert!(sat > 0.5);
+    let gray = dir.path().join("g.png");
+    image::RgbImage::from_pixel(40, 40, image::Rgb([120, 122, 125])).save(&gray).unwrap();
+    assert_eq!(accent(&gray), None);
+}

@@ -82,6 +82,64 @@ pub fn probe_with_cover(path: &Path) -> Result<(Track, Option<Box<[u8]>>), Strin
     Ok((track, cover))
 }
 
+/// What a file says about itself, for a details view: the tags the
+/// library does not keep and the stream's format. A value the file does not
+/// state is empty or 0.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Details {
+    pub album: String,
+    pub year: String,
+    pub genre: String,
+    /// The container, from the extension: `MP3`, `FLAC`, `OPUS`…
+    pub format: String,
+    pub sample_rate: u32,
+    pub channels: u32,
+    /// Bits per sample, for lossless formats.
+    pub bits: u32,
+    /// The file's average bitrate, in kbit/s.
+    pub bitrate: u32,
+    /// In bytes.
+    pub size: u64,
+}
+
+/// [`Details`] of the file at `path`.
+pub fn details(path: &Path) -> Result<Details, String> {
+    let mut format = open(path)?;
+    let mut d = Details {
+        format: path.extension().map(|e| e.to_string_lossy().to_uppercase()).unwrap_or_default(),
+        size: std::fs::metadata(path).map(|m| m.len()).unwrap_or(0),
+        ..Details::default()
+    };
+    if let Some(rev) = format.metadata().skip_to_latest() {
+        for tag in &rev.media.tags {
+            match &tag.std {
+                Some(StandardTag::Album(s)) => d.album = s.to_string(),
+                Some(StandardTag::Genre(s)) => d.genre = s.to_string(),
+                Some(StandardTag::RecordingYear(y) | StandardTag::ReleaseYear(y)) if d.year.is_empty() => d.year = y.to_string(),
+                // A date's year: its first four characters.
+                Some(StandardTag::RecordingDate(s) | StandardTag::ReleaseDate(s)) if d.year.is_empty() => {
+                    d.year = s.chars().take(4).collect()
+                }
+                _ => {}
+            }
+        }
+    }
+    let track = format.default_track(TrackType::Audio).ok_or_else(|| format!("{}: no audio", path.display()))?;
+    if let Some(p) = track.codec_params.as_ref().and_then(|p| p.audio()) {
+        d.sample_rate = p.sample_rate.unwrap_or(0);
+        d.channels = p.channels.as_ref().map(|c| c.count() as u32).unwrap_or(0);
+        d.bits = p.bits_per_sample.unwrap_or(0);
+    }
+    let secs = match (track.time_base, track.duration) {
+        (Some(tb), Some(n)) => tb.calc_duration(n).map(|t| t.as_secs_f64()).unwrap_or(0.0),
+        _ => 0.0,
+    };
+    if secs > 0.0 {
+        d.bitrate = (d.size as f64 * 8.0 / secs / 1000.0).round() as u32;
+    }
+    Ok(d)
+}
+
 /// A file being decoded.
 pub struct Decoder {
     format: Box<dyn FormatReader>,
@@ -213,5 +271,17 @@ pub(crate) mod tests {
     #[test]
     fn a_missing_file_is_an_error() {
         assert!(Decoder::open(Path::new("/nonexistent.flac"), Duration::ZERO).is_err());
+    }
+
+    #[test]
+    fn details_tell_the_stream_format_and_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tone.wav");
+        wav(&path, 44_100, 2, 1.0);
+        let d = details(&path).unwrap();
+        assert_eq!((d.format.as_str(), d.sample_rate, d.channels, d.bits), ("WAV", 44_100, 2, 16));
+        assert_eq!(d.size, std::fs::metadata(&path).unwrap().len());
+        // 44.1 kHz × 2 channels × 16 bits ≈ 1411 kbit/s.
+        assert!((1405..=1420).contains(&d.bitrate), "{}", d.bitrate);
     }
 }

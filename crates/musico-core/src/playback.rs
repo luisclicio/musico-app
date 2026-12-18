@@ -56,6 +56,10 @@ pub struct State {
     pub error: Option<String>,
     pub shuffle: bool,
     pub repeat: Repeat,
+    /// Queue indexes of the tracks after the current one, in play order.
+    pub upcoming: Vec<usize>,
+    /// Changes whenever `upcoming` does, so UIs reread it only then.
+    pub queue_version: u64,
 }
 
 /// What a UI asks of the player.
@@ -72,6 +76,12 @@ pub enum Command {
     /// Plays the queue in a random order (the current track stays current).
     SetShuffle(bool),
     SetRepeat(Repeat),
+    /// Takes the track at `at` in `upcoming` out of the play order.
+    RemoveUpcoming(usize),
+    /// Moves the track at `from` in `upcoming` to `to`.
+    MoveUpcoming { from: usize, to: usize },
+    /// Leaves only the current track in the play order.
+    ClearUpcoming,
 }
 
 /// What the audio backend must do after a change of state.
@@ -203,6 +213,34 @@ impl Playback {
                 if !self.queue.is_empty() {
                     self.reorder(current);
                 }
+                self.order_changed();
+                Effect::Upcoming
+            }
+            Command::RemoveUpcoming(k) => {
+                let i = self.at + 1 + k;
+                if self.state.index.is_none() || i >= self.order.len() {
+                    return Effect::None;
+                }
+                self.order.remove(i);
+                self.order_changed();
+                Effect::Upcoming
+            }
+            Command::MoveUpcoming { from, to } => {
+                let (a, b) = (self.at + 1 + from, self.at + 1 + to);
+                if self.state.index.is_none() || a >= self.order.len() || b >= self.order.len() || a == b {
+                    return Effect::None;
+                }
+                let moved = self.order.remove(a);
+                self.order.insert(b, moved);
+                self.order_changed();
+                Effect::Upcoming
+            }
+            Command::ClearUpcoming => {
+                if self.state.index.is_none() || self.at + 1 >= self.order.len() {
+                    return Effect::None;
+                }
+                self.order.truncate(self.at + 1);
+                self.order_changed();
                 Effect::Upcoming
             }
             Command::SetRepeat(repeat) => {
@@ -248,7 +286,12 @@ impl Playback {
                 if spliced { Effect::None } else { Effect::Load }
             }
             None => {
-                self.state = State { shuffle: self.state.shuffle, repeat: self.state.repeat, ..State::default() };
+                self.state = State {
+                    shuffle: self.state.shuffle,
+                    repeat: self.state.repeat,
+                    queue_version: self.state.queue_version + 1,
+                    ..State::default()
+                };
                 Effect::Stop
             }
         }
@@ -256,7 +299,13 @@ impl Playback {
 
     /// The backend could not play the current track: stop and say why.
     pub fn fail(&mut self, error: String) {
-        self.state = State { error: Some(error), shuffle: self.state.shuffle, repeat: self.state.repeat, ..State::default() };
+        self.state = State {
+            error: Some(error),
+            shuffle: self.state.shuffle,
+            repeat: self.state.repeat,
+            queue_version: self.state.queue_version + 1,
+            ..State::default()
+        };
     }
 
     fn play(&mut self) -> Effect {
@@ -276,6 +325,12 @@ impl Playback {
                 Effect::Load
             }
         }
+    }
+
+    /// `upcoming` follows the play order; UIs see a new `queue_version`.
+    fn order_changed(&mut self) {
+        self.state.upcoming = if self.state.index.is_some() { self.order[self.at + 1..].to_vec() } else { Vec::new() };
+        self.state.queue_version += 1;
     }
 
     /// Makes the track at `at` in the play order current.
@@ -298,7 +353,10 @@ impl Playback {
             error: None,
             shuffle: self.state.shuffle,
             repeat: self.state.repeat,
+            upcoming: Vec::new(),
+            queue_version: self.state.queue_version,
         };
+        self.order_changed();
     }
 }
 
@@ -337,7 +395,7 @@ mod tests {
         assert_eq!(p.track_ended(true), Effect::None);
         assert_eq!(p.state().title, "B");
         assert_eq!(p.track_ended(false), Effect::Stop);
-        assert_eq!(p.state(), &State::default());
+        assert_eq!(p.state(), &State { queue_version: p.state().queue_version, ..State::default() });
     }
 
     #[test]
@@ -440,5 +498,34 @@ mod tests {
         if current + 1 < 10 {
             assert_eq!(p.upcoming().unwrap().title, (current + 1).to_string());
         }
+    }
+
+    #[test]
+    fn the_upcoming_tracks_can_be_removed_moved_and_cleared() {
+        let mut p = Playback::new(Vec::new());
+        p.apply(Command::PlayQueue { tracks: many(5), start: 0 });
+        assert_eq!(p.state().upcoming, [1, 2, 3, 4]);
+        let v = p.state().queue_version;
+        assert_eq!(p.apply(Command::RemoveUpcoming(1)), Effect::Upcoming);
+        assert_eq!(p.state().upcoming, [1, 3, 4]);
+        assert!(p.state().queue_version > v);
+        p.apply(Command::MoveUpcoming { from: 2, to: 0 });
+        assert_eq!(p.state().upcoming, [4, 1, 3]);
+        assert_eq!(p.upcoming().unwrap().title, "4");
+        p.apply(Command::Next);
+        assert_eq!((p.state().title.as_str(), p.state().upcoming.clone()), ("4", vec![1, 3]));
+        p.apply(Command::ClearUpcoming);
+        assert!(p.state().upcoming.is_empty());
+        p.track_ended(false);
+        assert_eq!(p.state().status, Status::Stopped);
+    }
+
+    #[test]
+    fn a_position_tick_keeps_the_queue_version() {
+        let mut p = Playback::new(Vec::new());
+        p.apply(Command::PlayQueue { tracks: many(3), start: 0 });
+        let v = p.state().queue_version;
+        p.set_position(Duration::from_secs(2));
+        assert_eq!(p.state().queue_version, v);
     }
 }

@@ -102,6 +102,43 @@ impl From<core::ScanReport> for ScanReport {
     }
 }
 
+/// A cover's accent color (`coverAccent`).
+#[derive(Debug, Clone, Default, PartialEq, JsObject)]
+pub struct CoverAccent {
+    /// The cover has a color to speak of.
+    pub found: bool,
+    /// Degrees, 0 to 360.
+    pub hue: f64,
+    /// 0 to 1.
+    pub saturation: f64,
+}
+
+/// What a track's file says about itself (`trackDetails`). A value the file
+/// does not state is empty or 0.
+#[derive(Debug, Clone, Default, PartialEq, JsObject)]
+pub struct TrackDetails {
+    /// The file could be read.
+    pub found: bool,
+    /// The album tag.
+    pub album: String,
+    /// The year it was recorded or released.
+    pub year: String,
+    /// The genre tag.
+    pub genre: String,
+    /// The container, from the extension: `MP3`, `FLAC`, `OPUS`…
+    pub format: String,
+    /// In Hz.
+    pub sample_rate: f64,
+    /// Audio channels.
+    pub channels: f64,
+    /// Bits per sample, for lossless formats.
+    pub bits: f64,
+    /// Average bitrate, in kbit/s.
+    pub bitrate: f64,
+    /// In bytes.
+    pub size: f64,
+}
+
 /// A list of the library as TSX gets it, without duplicates when `hide` says so.
 fn listed(list: Vec<core::LibraryTrack>, hide: &AtomicBool) -> Vec<LibraryTrack> {
     tracks(if hide.load(Ordering::Relaxed) { core::without_duplicates(list) } else { list })
@@ -145,16 +182,19 @@ impl Library {
     pub fn demo() -> Result<Self, String> {
         let covers = std::env::temp_dir().join("musico-demo-covers");
         let mut lib = core::Library::in_memory(&covers).map_err(|e| e.to_string())?;
-        let t = |dir: &str, title: &str, artist: &str, secs| {
-            musico_core::Track::new(format!("/Música/{dir}/{title}.flac"), title, artist, std::time::Duration::from_secs(secs))
+        let t = |dir: &str, title: &str, artist: &str, secs, color: Option<[u8; 3]>| {
+            let path = format!("/Música/{dir}/{title}.flac");
+            (musico_core::Track::new(path, title, artist, std::time::Duration::from_secs(secs)), color)
         };
+        // Covers drawn in the mockups' colors; one track has none.
+        let (orange, blue) = (Some([240, 166, 90]), Some([104, 160, 220]));
         let tracks = [
-            t("Lívia Torres", "Maré Alta", "Lívia Torres", 238),
-            t("Lívia Torres", "Janela Aberta", "Lívia Torres", 252),
-            t("Lívia Torres", "Domingo Lento", "Lívia Torres", 219),
-            t("Os Paralelos", "Concreto e Flor", "Os Paralelos", 201),
-            t("Os Paralelos", "Avenida Sul", "Os Paralelos", 187),
-            t("Singles", "Café Frio", "Bruna Sato", 174),
+            t("Lívia Torres", "Maré Alta", "Lívia Torres", 238, orange),
+            t("Lívia Torres", "Janela Aberta", "Lívia Torres", 252, orange),
+            t("Lívia Torres", "Domingo Lento", "Lívia Torres", 219, orange),
+            t("Os Paralelos", "Concreto e Flor", "Os Paralelos", 201, blue),
+            t("Os Paralelos", "Avenida Sul", "Os Paralelos", 187, blue),
+            t("Singles", "Café Frio", "Bruna Sato", 174, None),
         ];
         lib.insert_demo(Path::new("/Música"), &tracks).map_err(|e| e.to_string())?;
         Ok(Self::with(lib))
@@ -234,6 +274,59 @@ impl Library {
         })
         .await
         .unwrap_or_default()
+    }
+
+    /// The accent of the cover at `cover` (a track's `cover`): the hue
+    /// (degrees) and saturation (0 to 1) most of its colorful pixels share.
+    /// `found` is false for a gray cover or one that cannot be read.
+    pub async fn cover_accent(cover: String) -> CoverAccent {
+        blocking(move || core::accent(Path::new(&cover)))
+            .await
+            .ok()
+            .flatten()
+            .map_or_else(CoverAccent::default, |(hue, saturation)| CoverAccent {
+                found: true,
+                hue: f64::from(hue),
+                saturation: f64::from(saturation),
+            })
+    }
+
+    /// The details of the file at `path` (a track's `path`), read from the
+    /// file each time; `found` is false when it cannot be read.
+    pub async fn track_details(path: String) -> TrackDetails {
+        blocking(move || musico_core::audio::details(Path::new(&path)))
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .map_or_else(TrackDetails::default, |d| TrackDetails {
+                found: true,
+                album: d.album,
+                year: d.year,
+                genre: d.genre,
+                format: d.format,
+                sample_rate: f64::from(d.sample_rate),
+                channels: f64::from(d.channels),
+                bits: f64::from(d.bits),
+                bitrate: f64::from(d.bitrate),
+                size: d.size as f64,
+            })
+    }
+
+    /// Shows the file at `path` (a track's `path`) selected in the file
+    /// manager. Unlike TSX's `revealPath` it needs no `fs` capability: any
+    /// track the library holds may be shown. Rejects with the reason when
+    /// the file manager did not show it.
+    pub async fn reveal_file(path: String) -> Result<(), String> {
+        reveal_path(path).await
+    }
+
+    /// The cover of the track at `path` at up to 640 px, for the now-playing
+    /// page (made the first time it is asked for); an empty string when the
+    /// track has none.
+    pub async fn large_cover(this: Instance<Self>, path: String) -> String {
+        run(&this, move |l| Ok(l.large_cover(Path::new(&path)).map(|p| path_string(&p)).unwrap_or_default()))
+            .await
+            .unwrap_or_default()
     }
 
     /// The included folders.

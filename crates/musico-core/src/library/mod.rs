@@ -20,7 +20,7 @@ use std::{
 
 use rusqlite::{Connection, OptionalExtension, params};
 
-pub use covers::Covers;
+pub use covers::{Covers, accent};
 pub use scan::ScanReport;
 
 use crate::playback::Track;
@@ -175,6 +175,11 @@ pub struct Library {
 pub const FAVORITES: PlaylistId = 1;
 
 impl Library {
+    /// The large cover of the track at `track` (`Covers::large`).
+    pub fn large_cover(&self, track: &Path) -> Option<PathBuf> {
+        self.covers.large(track)
+    }
+
     /// Opens (or creates) the library at `db`, keeping cover thumbnails in `covers`.
     pub fn open(db: &Path, covers: &Path) -> Result<Self> {
         if let Some(dir) = db.parent() {
@@ -199,16 +204,34 @@ impl Library {
     /// Includes `path` without looking at the disk, and records `tracks` in
     /// it as a scan would: a library of fictitious tracks for demos and
     /// tests (nothing is played from it).
-    pub fn insert_demo(&mut self, path: &Path, tracks: &[Track]) -> Result<FolderId> {
+    pub fn insert_demo(&mut self, path: &Path, tracks: &[(Track, Option<[u8; 3]>)]) -> Result<FolderId> {
+        // A drawn cover per color: a square with a lighter disc, as the mockups'.
+        let covers: Vec<Option<String>> = tracks
+            .iter()
+            .map(|(_, color)| {
+                let [r, g, b] = (*color)?;
+                let mut img = image::RgbImage::from_pixel(256, 256, image::Rgb([r, g, b]));
+                let light = |c: u8| c + (255 - c) / 4;
+                for (x, y, p) in img.enumerate_pixels_mut() {
+                    let (dx, dy) = (x as f32 - 128.0, y as f32 - 128.0);
+                    if dx * dx + dy * dy < 70.0 * 70.0 {
+                        *p = image::Rgb([light(r), light(g), light(b)]);
+                    }
+                }
+                let mut png = std::io::Cursor::new(Vec::new());
+                img.write_to(&mut png, image::ImageFormat::Png).ok()?;
+                self.covers.thumbnail(png.get_ref()).map(|p| key(&p))
+            })
+            .collect();
         let tx = self.db.transaction()?;
         tx.execute("INSERT INTO folders (path) VALUES (?1)", [key(path)])?;
         let id = tx.last_insert_rowid();
-        for t in tracks {
+        for ((t, _), cover) in tracks.iter().zip(&covers) {
             let name = t.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             tx.execute(
                 "INSERT INTO tracks (folder_id, path, mtime, size, title, artist, duration_ms, cover, search)
-                 VALUES (?1, ?2, 0, 0, ?3, ?4, ?5, NULL, ?6)",
-                params![id, key(&t.path), t.title, t.artist, t.duration.as_millis() as i64,
+                 VALUES (?1, ?2, 0, 0, ?3, ?4, ?5, ?6, ?7)",
+                params![id, key(&t.path), t.title, t.artist, t.duration.as_millis() as i64, cover,
                         search::fold(&format!("{} {} {}", t.title, t.artist, name))],
             )?;
         }

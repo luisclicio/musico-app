@@ -8,7 +8,7 @@
 mod library;
 mod player;
 
-pub use library::{Library, LibraryChange, LibraryFolder, LibraryPlaylist, LibrarySubfolder, LibraryTrack, ScanReport};
+pub use library::{CoverAccent, Library, LibraryChange, LibraryFolder, LibraryPlaylist, LibrarySubfolder, LibraryTrack, ScanReport, TrackDetails};
 pub use player::{Player, PlayerState, PlayerStatus, QueueTrack, RepeatMode};
 
 use nsh_core::prelude::*;
