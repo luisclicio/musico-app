@@ -62,6 +62,12 @@ The `justfile` at the root has them all (`just` lists them): `just run`, `just t
 - Headless tests default to a 390 pt viewport, below the 820 pt breakpoint: pass `{ width: 1200, height: 800 }` to `open` for the wide layout.
 - With no cached build, `nsh test` compiles a headless runner at opt-level 3. With every core in parallel it ran out of memory on a 16 GB machine, so `.cargo/config.toml` limits cargo to 4 jobs (it applies to `nsh` builds too).
 
+## Packaging
+
+`just package` (`scripts/package.sh`) makes `dist/musico-<version>-linux-<arch>/` and its `.tar.gz`. nsh packages the window (`--target linux`) and the terminal (`--target tui`) as two hosts with the same bundle, so the folder has both in `lib/musico/` beside one `nsh/` and `musicod`, and `bin/musico` picks one: the window, or the terminal with `--tui` or without a display. It takes about 12 minutes (two release builds); `MUSICO_PREBUILT=<dir with linux/ and tui/>` reuses nsh's packages.
+
+The terminal host does not read `LANG`: `Player.systemLocale()` reads it and `src/language.ts` applies it there.
+
 ## The TSX ↔ Rust bridge
 
 A JS `Callback` may only be called on nsh's engine thread, and that thread runs tokio. So the engine thread's sink pushes each state into a `tokio::sync::mpsc` channel. `Player.listen()` is an async member, which makes it a task on the engine thread; it drains the channel and `post`s each state to the `onState` listeners. TSX calls `player.listen()` once at startup.

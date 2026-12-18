@@ -85,3 +85,7 @@ mpris:
 # Rebuilds the mockups (FIGCRAFT must point at the figcraft AppImage).
 mockups *args:
     ./.ui-studio/build.sh "$@"
+
+# Linux package in dist/: `musico` (window) and `musico --tui` (terminal) in one folder and .tar.gz
+package out="dist":
+    ./scripts/package.sh {{out}}
