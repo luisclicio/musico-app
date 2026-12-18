@@ -12,6 +12,7 @@ import { Sidebar } from "./Sidebar";
 import { TrackList } from "./TrackList";
 import { NowPlaying } from "./NowPlaying";
 import { QueuePanel } from "./QueuePanel";
+import { Background } from "./Background";
 import { clock, count, total } from "./format";
 
 /** Below this width the sidebar keeps only its icons and the player bar is shorter. */
@@ -192,7 +193,7 @@ function Content(props: { store: Store }) {
 }
 
 /** The library window, for `player` and `library`. */
-export function LibraryScreen(props: { player: Player; library: Library }) {
+export function LibraryScreen(props: { player: Player; library: Library; /** The tray, notifications and a second launch (the real app, not the demo). */ background?: boolean }) {
   const store = createStore(props.player, props.library);
   // A terminal gets its own layout over the same store (src/tui).
   if (platform.idiom === "terminal") return <TuiScreen store={store} />;
@@ -237,6 +238,7 @@ export function LibraryScreen(props: { player: Player; library: Library }) {
         <QueuePanel store={store} />
       </Reveal>
       <Dialogs store={store} />
+      {props.background ? <Background store={store} /> : null}
     </View>
   );
 }

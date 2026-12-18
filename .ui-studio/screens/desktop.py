@@ -163,7 +163,7 @@ def settings():
     card = section('Janela')
     line(card, 'Usar barra de título própria', 'Desligado, a janela usa a barra de título do sistema.', lambda r: Switch(r, True), last=True)
 
-    # Planned with the tray and the musicod service (not in the app yet).
+    # The first two are in the app; musicod is planned.
     card = section('Segundo plano')
     line(card, 'Fechar a janela deixa a música tocando', 'O Musico continua no ícone da bandeja.', lambda r: Switch(r, True))
     line(card, 'Notificação ao trocar de faixa', None, lambda r: Switch(r, True))

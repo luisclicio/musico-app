@@ -4,6 +4,7 @@ import { platform, Scroll, View } from "nsh";
 import { Button, Group, IconButton, IconSlot, ListRow, Segmented, SettingRow, SwitchRow } from "../ui";
 import { coverAccent, scheme, setCoverAccent, setScheme, type SchemeChoice } from "../appearance";
 import { setTitleBarMode, titleBarMode } from "../window";
+import { keepPlaying, notifyTracks, setKeepPlaying, setNotifyTracks } from "../background";
 import type { Store } from "../store";
 import { dialog } from "./dialogs";
 import { count } from "./format";
@@ -94,6 +95,22 @@ export function Settings(props: { store: Store }) {
                 description="Desligado, a janela usa a barra de título do sistema."
                 checked={titleBarMode() === "app"}
                 onChange={(on) => setTitleBarMode(on ? "app" : "system")}
+              />
+            </Group>
+          ) : null}
+          {platform.desktop && platform.idiom !== "terminal" ? (
+            <Group title="Segundo plano">
+              <SwitchRow
+                label="Fechar a janela deixa a música tocando"
+                description="O Musico continua no ícone da bandeja. Desligado, fechar a janela sai do app."
+                checked={keepPlaying()}
+                onChange={setKeepPlaying}
+              />
+              <SwitchRow
+                label="Notificação ao trocar de faixa"
+                description="Só enquanto a janela não está em primeiro plano."
+                checked={notifyTracks()}
+                onChange={setNotifyTracks}
               />
             </Group>
           ) : null}

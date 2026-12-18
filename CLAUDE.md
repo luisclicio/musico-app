@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Musico is a simple, modern music player built with Native Shell (https://nsh.dev, CLI `nsh` 0.10). The first target is Linux desktop (GTK4) and TUI. Windows and Android come later, so layouts must stay responsive.
 
-So far there is a real playback engine, the SQLite library, the library window (desktop GUI) and its terminal layout (TUI). There is no daemon, tray or MPRIS yet.
+So far there is a real playback engine, the SQLite library, the library window (desktop GUI) and its terminal layout (TUI). The desktop app runs in the background: closing the window hides it (`App.tsx`, `closeOnPress={false}`, quit mode `explicit`), `src/screens/Background.tsx` sets the tray and its menu and shows a notification when a track starts while the window is away, and the app is single-instance (`nsh.json`). There is no daemon or MPRIS yet.
 
 - `crates/musico-core`:
   - `playback.rs`: pure rules. `apply(Command)` returns an `Effect` (Load/Pause/Resume/Stop/Upcoming) that the backend must carry out. Shuffle is a play `order` over the queue (`at` is the position in it; `index` stays the queue index); `Repeat::One` replays only at a track's natural end, Next still moves on.
@@ -19,6 +19,7 @@ So far there is a real playback engine, the SQLite library, the library window (
   - `App.tsx`: the entry, with the real player and library.
   - `theme.json`: the theme tokens (`nsh.json` `"theme"`). `DESIGN.md`: the design standards and each screen's motion inventory.
   - `src/ui/`: the styled `ui` layer (one file per family, Lucide icons in `ui/icons/`). Screens import only from `../ui`. `src/Gallery.tsx` shows every component (`nsh run src/Gallery.tsx`).
+  - `src/background.ts`, `src/window.ts`: preferences read before `mount` (background, title bar).
   - `src/store.ts`: on-screen state; lists are `resource`s refetched when the library's `onChange` bumps a version.
   - `src/screens/`: the library window (`LibraryScreen`, `Sidebar`, `TrackList`, `PlayerBar`, `Settings`, `dialogs`).
   - `src/tui/`: the terminal layout (`TuiScreen`), which `LibraryScreen` returns when `platform.idiom === "terminal"`. Same store and dialogs; its own keys (the app's selection per pane, not the terminal's focus), bound in components that exist only while no dialog or popup is open.
@@ -75,7 +76,7 @@ Values that cross into JS use `#[derive(JsObject)]` for structs and `#[derive(Pr
 - **Formats:** MP3, FLAC, OGG/Opus, M4A/AAC and WAV. There is no streaming, M3U, global shortcuts or ReplayGain in v1.
 - **Audio (decided):** we use our own symphonia + cpal, not nsh's `AudioPlayer`. In nsh 0.10, `AudioPlayer` is a `gtk::MediaFile` on the GTK main loop: it has no audio in the TUI, cannot run in `musicod`, has no gapless and needs the system's GStreamer plugins. `MediaSession` (MPRIS) is not in 0.10, so MPRIS will come from a crate such as `mpris-server` in the core.
 - **Gapless:** a feeder thread decodes into an `rtrb` ring. At the end of a track it splices the upcoming one into the same stream when the sample rate matches; otherwise the engine opens a new stream. A seek or a manual skip rebuilds the stream. There is no resampling: a track opens a stream at its own rate.
-- **Risk:** the nsh docs on tray, single-instance and Storage were only partly read, so verify those APIs in nsh's source before relying on them. Prototype the nshm-to-TSX event bridge (background threads pushing state) first.
+- **Verified in nsh 0.10.1:** the tray is a StatusNotifierItem (Plasma shows it; GNOME needs the AppIndicator extension), notifications go through `org.freedesktop.Notifications`, and `singleInstance` hands a second launch to `Application.on("secondInstance")`.
 
 ## Design (`.ui-studio/`)
 

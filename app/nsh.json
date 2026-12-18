@@ -8,5 +8,6 @@
       "path": "../crates/musico-nshm"
     }
   },
-  "theme": "./theme.json"
+  "theme": "./theme.json",
+  "singleInstance": true
 }
