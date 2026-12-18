@@ -119,11 +119,12 @@ where
                 if let Some(s) = &sh.state {
                     hello.extend(line(&Event::State { state: s.clone() }));
                 }
+                // A client that left already gets no events, but what it
+                // sent (a shutdown, say) is still read.
                 let mut w = writer;
-                if w.write_all(&hello).is_err() {
-                    continue;
+                if w.write_all(&hello).is_ok() {
+                    sh.clients.push(w);
                 }
-                sh.clients.push(w);
             }
             let (shared, remote, stop) = (accept_shared.clone(), remote.clone(), stop.clone());
             thread::spawn(move || read_client(stream, &shared, &remote, &stop));
@@ -249,7 +250,11 @@ mod tests {
         // A second daemon on the same socket is refused.
         assert!(bind(&path).is_err());
 
-        a.send(&Request::Shutdown).unwrap();
+        // A client that sends and leaves at once is still heard.
+        let mut quick = UnixStream::connect(&path).unwrap();
+        quick.write_all(b"{\"type\":\"shutdown\"}\n").unwrap();
+        drop(quick);
+        let _ = a;
         server.join().unwrap();
         assert!(!path.exists());
     }
