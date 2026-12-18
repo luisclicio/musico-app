@@ -120,6 +120,14 @@ impl Player {
         count
     }
 
+    /// The user's music folder (XDG `MUSIC`, else `~/Music`).
+    pub fn music_folder() -> String {
+        dirs::audio_dir()
+            .or_else(|| dirs::home_dir().map(|h| h.join("Music")))
+            .map(|p| p.display().to_string())
+            .unwrap_or_default()
+    }
+
     /// From 0 (silent) to 1.
     pub fn set_volume(&self, volume: f64) {
         self.engine.set_volume(volume as f32);

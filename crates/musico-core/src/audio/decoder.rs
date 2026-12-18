@@ -44,6 +44,11 @@ pub fn probe(path: &Path) -> Result<Track, String> {
         }
     }
     let track = format.default_track(TrackType::Audio).ok_or_else(|| format!("{}: no audio", path.display()))?;
+    // A codec with no decoder here (Opus) is refused now, not mid-queue.
+    let params = track.codec_params.as_ref().and_then(|p| p.audio()).ok_or_else(|| format!("{}: unknown codec", path.display()))?;
+    symphonia::default::get_codecs()
+        .make_audio_decoder(params, &AudioDecoderOptions::default())
+        .map_err(|e| format!("{}: {e}", path.display()))?;
     let duration = match (track.time_base, track.duration) {
         (Some(tb), Some(d)) => tb.calc_duration(d).map(|t| Duration::from_secs_f64(t.as_secs_f64().max(0.0))),
         _ => None,

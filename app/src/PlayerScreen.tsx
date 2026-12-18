@@ -1,5 +1,5 @@
 import { signal, Text, View } from "nsh";
-import type { Player, PlayerState } from "musico-nshm";
+import { Player, type PlayerState } from "musico-nshm";
 
 /** `m:ss`. */
 export function clock(seconds: number): string {
@@ -23,7 +23,7 @@ function Control(props: { label: string; onPress: () => void }) {
 
 /**
  * The player's screen for `player`, whose states arrive through `onState`
- * once `listen()` runs. `folder` is offered when nothing is loaded.
+ * once `listen()` runs. `folder` is played by "Tocar uma pasta" (default: the user's music folder).
  */
 export function PlayerScreen(props: { player: Player; folder?: string }) {
   const { player } = props;
@@ -33,7 +33,7 @@ export function PlayerScreen(props: { player: Player; folder?: string }) {
   void player.listen();
 
   const openFolder = async () => {
-    const folder = props.folder ?? "~/Música";
+    const folder = props.folder ?? Player.musicFolder();
     notice.set(`Procurando músicas em ${folder}…`);
     const found = await player.playFolder(folder);
     notice.set(found ? "" : `Nenhuma música em ${folder}`);

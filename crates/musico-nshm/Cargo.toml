@@ -10,3 +10,4 @@ musico-core = { path = "../musico-core" }
 nsh-core = "0.10.1"
 nsh-base = { version = "0.10.1", default-features = false }
 tokio = { version = "1", features = ["sync"] }
+dirs = "7.0.0"
