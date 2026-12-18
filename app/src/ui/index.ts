@@ -14,4 +14,5 @@ export { FadeOnChange, Reveal, SwapIcon, type RevealFrom } from "./Swap";
 export * as motion from "./motion";
 export { WindowBar, WindowControls } from "./TitleBar";
 export { Segmented } from "./Segmented";
+export { Select } from "./Select";
 export { Group, SettingRow } from "./Group";

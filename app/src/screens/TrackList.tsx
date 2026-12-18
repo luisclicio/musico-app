@@ -8,6 +8,7 @@ import { dialog } from "./dialogs";
 
 /** `m:ss`. */
 import { clock } from "./format";
+import { t as tr } from "nsh/i18n";
 
 /**
  * `tracks` as rows; pressing one plays the list from it. `playlist` is the
@@ -77,23 +78,23 @@ export function TrackList(props: { store: Store; tracks: LibraryTrack[]; playlis
                   <Text class="w-12 text-right text-xs tabular-nums text-muted-foreground">{clock(track().duration)}</Text>
                   <IconButton
                     icon={track().favorite ? "heart-filled" : "heart"}
-                    label={track().favorite ? "Remover das favoritas" : "Favoritar"}
+                    label={track().favorite ? tr("common.unfavorite") : tr("common.favorite")}
                     size="sm"
                     selected={track().favorite}
                     onPress={() => void store.toggleFavorite(track().id)}
                   />
                 </>
               )}
-              <Menu trigger={<IconButton icon="ellipsis" label={`Ações de ${track().title}`} size="sm" />}>
-                <MenuItem label="Tocar" icon="play" onSelect={() => store.play(props.tracks, index())} />
+              <Menu trigger={<IconButton icon="ellipsis" label={tr("tracks.actionsOf", { title: track().title })} size="sm" />}>
+                <MenuItem label={tr("common.play")} icon="play" onSelect={() => store.play(props.tracks, index())} />
                 <MenuItem
-                  label={track().favorite ? "Remover das favoritas" : "Favoritar"}
+                  label={track().favorite ? tr("common.unfavorite") : tr("common.favorite")}
                   icon="heart"
                   onSelect={() => void store.toggleFavorite(track().id)}
                 />
-                <Submenu label="Adicionar à playlist" icon="list-plus">
+                <Submenu label={tr("tracks.addToPlaylist")} icon="list-plus">
                   <MenuItem
-                    label="Nova playlist…"
+                    label={tr("tracks.newPlaylist")}
                     icon="plus"
                     onSelect={() => dialog.set({ kind: "new-playlist", tracks: [track().id] })}
                   />
@@ -101,12 +102,12 @@ export function TrackList(props: { store: Store; tracks: LibraryTrack[]; playlis
                     {(p) => <MenuItem label={p().name} onSelect={() => void store.addToPlaylist(p().id, [track().id])} />}
                   </Each>
                 </Submenu>
-                <MenuItem label="Detalhes…" icon="info" onSelect={() => dialog.set({ kind: "track-details", track: track() })} />
+                <MenuItem label={tr("tracks.details")} icon="info" onSelect={() => dialog.set({ kind: "track-details", track: track() })} />
                 {props.playlist !== undefined && props.playlist !== FAVORITES ? (
                   <>
                     <MenuSeparator />
                     <MenuItem
-                      label="Remover da playlist"
+                      label={tr("tracks.removeFromPlaylist")}
                       icon="trash-2"
                       destructive
                       onSelect={() => void store.removeFromPlaylist(props.playlist!, index())}

@@ -4,6 +4,7 @@ import { ownTitleBar } from "../window";
 import { Brand, IconButton, NavItem, Progress, SectionTitle, WindowBar } from "../ui";
 import { sameSection, type Section, type Store } from "../store";
 import { dialog } from "./dialogs";
+import { t as tr } from "nsh/i18n";
 
 export function Sidebar(props: { store: Store; compact: boolean }) {
   const store = props.store;
@@ -23,7 +24,7 @@ export function Sidebar(props: { store: Store; compact: boolean }) {
       )}
 
       <NavItem
-        label="Todas as faixas"
+        label={tr("sections.all")}
         icon="list-music"
         count={store.allCount()}
         compact={props.compact}
@@ -31,7 +32,7 @@ export function Sidebar(props: { store: Store; compact: boolean }) {
         onPress={() => store.open({ kind: "all" })}
       />
       <NavItem
-        label="Pastas"
+        label={tr("sections.folders")}
         icon="folder"
         compact={props.compact}
         selected={store.section().kind === "folder"}
@@ -41,7 +42,7 @@ export function Sidebar(props: { store: Store; compact: boolean }) {
         }}
       />
       <NavItem
-        label="Favoritas"
+        label={tr("sections.favorites")}
         icon="heart"
         count={favorites()?.tracks}
         compact={props.compact}
@@ -53,8 +54,8 @@ export function Sidebar(props: { store: Store; compact: boolean }) {
         <View class="h-4" />
       ) : (
         <SectionTitle
-          label="Playlists"
-          trailing={<IconButton icon="plus" label="Nova playlist" size="sm" onPress={() => dialog.set({ kind: "new-playlist", tracks: [] })} />}
+          label={tr("sections.playlists")}
+          trailing={<IconButton icon="plus" label={tr("common.newPlaylist")} size="sm" onPress={() => dialog.set({ kind: "new-playlist", tracks: [] })} />}
         />
       )}
       <Each of={store.playlists().filter((p) => !p.favorites)} key={(p) => p.id}>
@@ -74,13 +75,13 @@ export function Sidebar(props: { store: Store; compact: boolean }) {
       <If when={store.scan().scanning}>
         <View class={`gap-2 px-3 pb-2 ${props.compact ? "hidden" : ""}`}>
           <Text class="text-xs text-muted-foreground">
-            {store.scan().total ? `Atualizando biblioteca… ${store.scan().done} de ${store.scan().total}` : "Procurando músicas…"}
+            {store.scan().total ? tr("sidebar.scanning", { done: store.scan().done, total: store.scan().total }) : tr("common.searching")}
           </Text>
-          <Progress label="Atualizando biblioteca" value={store.scan().total ? store.scan().done / store.scan().total : undefined} />
+          <Progress label={tr("sidebar.updating")} value={store.scan().total ? store.scan().done / store.scan().total : undefined} />
         </View>
       </If>
       <NavItem
-        label="Configurações"
+        label={tr("sections.settings")}
         icon="settings"
         compact={props.compact}
         selected={is({ kind: "settings" })}

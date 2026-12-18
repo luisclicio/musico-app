@@ -6,6 +6,8 @@ import { batch, computed, effect, resource, signal, Storage, untracked } from "n
 import { coverAccent, showAccent } from "./appearance";
 import { Library } from "musico-nshm";
 import type { LibraryChange, LibraryFolder, LibraryPlaylist, LibraryTrack, Player, PlayerState, RepeatMode } from "musico-nshm";
+import { t as tr } from "nsh/i18n";
+import { folderError } from "./screens/format";
 
 /** What the main area shows. */
 export type Section =
@@ -116,11 +118,11 @@ export function createStore(player: Player, library: Library) {
     const sec = section();
     switch (sec.kind) {
       case "all":
-        return query().trim() ? `Busca por “${query().trim()}”` : "Todas as faixas";
+        return query().trim() ? tr("sections.searchFor", { query: query().trim() }) : tr("sections.all");
       case "favorites":
-        return "Favoritas";
+        return tr("sections.favorites");
       case "playlist":
-        return playlists().find((p) => p.id === sec.id)?.name ?? "Playlist";
+        return playlists().find((p) => p.id === sec.id)?.name ?? tr("sections.playlist");
       case "folder":
         return sec.path.split("/").filter(Boolean).pop() ?? sec.path;
       case "settings":
@@ -348,13 +350,13 @@ export function createStore(player: Player, library: Library) {
       if (s.kind === "playlist" && s.id === id) section.set({ kind: "all" });
     },
 
-    /** Includes `path` and scans it; resolves with whether it was included. */
+    /** Includes `path` and scans it; resolves with what went wrong, or "" when it was included. */
     async addFolder(path: string) {
       notice.set("");
       try {
         await library.addFolder(path);
       } catch (e) {
-        return String(e instanceof Error ? e.message : e);
+        return folderError(String(e instanceof Error ? e.message : e));
       }
       void run(() => library.scan());
       return "";

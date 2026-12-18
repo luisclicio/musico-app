@@ -4,7 +4,8 @@ import { keymap, List, signal, Text, View, windowSize } from "nsh";
 import { Cover, FadeOnChange, IconButton, ListRow, SectionTitle, Slider, WindowBar, WindowControls } from "../ui";
 import type { Store } from "../store";
 import { ownTitleBar } from "../window";
-import { clock } from "./format";
+import { clock, errorText } from "./format";
+import { t as tr } from "nsh/i18n";
 
 /** Below this width the page drops the list of what comes next. */
 const SPLIT = 900;
@@ -23,13 +24,13 @@ export function NowPlaying(props: { store: Store }) {
 
   const top = (
     <>
-      <IconButton icon="chevron-down" label="Voltar à biblioteca" onPress={back} />
+      <IconButton icon="chevron-down" label={tr("player.back")} onPress={back} />
       <Text class="flex-1 text-center text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
-        {store.playingFrom() ? `Tocando de ${store.playingFrom()}` : ""}
+        {store.playingFrom() ? tr("player.playingFrom", { name: store.playingFrom() }) : ""}
       </Text>
       <IconButton
         icon="list-ordered"
-        label={store.queueOpen() ? "Fechar a fila" : "Fila"}
+        label={store.queueOpen() ? tr("common.closeQueue") : tr("common.queue")}
         selected={store.queueOpen()}
         onPress={() => store.queueOpen.update((open) => !open)}
       />
@@ -56,15 +57,15 @@ export function NowPlaying(props: { store: Store }) {
           <View class="flex-row items-center gap-3">
             <View class="min-w-0 flex-1 gap-1">
               <Text role="header" class="text-2xl font-semibold text-foreground" style={{ numberOfLines: 1 }}>
-                {state().title || "Nada tocando"}
+                {state().title || tr("common.nothingPlaying")}
               </Text>
               <Text class="text-sm text-muted-foreground" style={{ numberOfLines: 1 }}>
-                {state().error || state().artist}
+                {errorText(state().error) || state().artist}
               </Text>
             </View>
             <IconButton
               icon={track()?.favorite ? "heart-filled" : "heart"}
-              label={track()?.favorite ? "Desfavoritar" : "Favoritar"}
+              label={track()?.favorite ? tr("player.unfavorite") : tr("common.favorite")}
               selected={track()?.favorite ?? false}
               disabled={!track()}
               onPress={() => track() && void store.toggleFavorite(track()!.id)}
@@ -73,7 +74,7 @@ export function NowPlaying(props: { store: Store }) {
 
           <View class="gap-1">
             <Slider
-              label="Posição"
+              label={tr("common.position")}
               value={dragging() ?? state().position}
               max={Math.max(state().duration, 1)}
               onChange={(v) => dragging.set(v)}
@@ -93,23 +94,23 @@ export function NowPlaying(props: { store: Store }) {
           <View class="flex-row items-center justify-between">
             <IconButton
               icon="shuffle"
-              label={state().shuffle ? "Desligar aleatório" : "Aleatório"}
+              label={state().shuffle ? tr("common.shuffleOff") : tr("common.shuffle")}
               selected={state().shuffle}
               onPress={() => store.toggleShuffle()}
             />
-            <IconButton icon="skip-back" label="Anterior" onPress={() => store.player.previous()} />
+            <IconButton icon="skip-back" label={tr("common.previous")} onPress={() => store.player.previous()} />
             <IconButton
               icon={playing() ? "pause-filled" : "play-filled"}
-              label={playing() ? "Pausar" : "Tocar"}
+              label={playing() ? tr("common.pause") : tr("common.play")}
               variant="primary"
               round
               size="lg"
               onPress={() => store.player.toggle()}
             />
-            <IconButton icon="skip-forward" label="Próxima" onPress={() => store.player.next()} />
+            <IconButton icon="skip-forward" label={tr("common.next")} onPress={() => store.player.next()} />
             <IconButton
               icon={state().repeat === "one" ? "repeat-1" : "repeat"}
-              label={state().repeat === "off" ? "Repetir tudo" : state().repeat === "all" ? "Repetir esta faixa" : "Não repetir"}
+              label={state().repeat === "off" ? tr("common.repeatAll") : state().repeat === "all" ? tr("common.repeatOne") : tr("common.repeatOff")}
               selected={state().repeat !== "off"}
               onPress={() => store.cycleRepeat()}
             />
@@ -118,9 +119,9 @@ export function NowPlaying(props: { store: Store }) {
 
         {wide() && !store.queueOpen() ? (
           <View class="max-w-xl min-w-0 flex-1 gap-1 self-stretch pt-16">
-            <SectionTitle label="A seguir" />
+            <SectionTitle label={tr("common.upNext")} />
             {store.upcoming().length ? null : (
-              <Text class="px-3 py-2 text-sm text-muted-foreground">Nada depois desta faixa.</Text>
+              <Text class="px-3 py-2 text-sm text-muted-foreground">{tr("common.nothingNext")}</Text>
             )}
             <List
               each={store.upcoming()}
@@ -148,10 +149,10 @@ export function NowPlaying(props: { store: Store }) {
       <View class="flex-row items-center justify-end gap-2 px-6 pb-4">
         <IconButton
           icon={store.volume() === 0 ? "volume-x" : store.volume() < 0.5 ? "volume-1" : "volume-2"}
-          label={store.volume() === 0 ? "Ativar som" : "Silenciar"}
+          label={store.volume() === 0 ? tr("common.unmute") : tr("common.mute")}
           onPress={() => store.toggleMute()}
         />
-        <Slider class="w-36" label="Volume" value={store.volume()} max={1} step={0.01} onChange={(v) => store.setVolume(v)} />
+        <Slider class="w-36" label={tr("common.volume")} value={store.volume()} max={1} step={0.01} onChange={(v) => store.setVolume(v)} />
       </View>
     </View>
   );

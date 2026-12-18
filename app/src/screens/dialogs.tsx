@@ -4,7 +4,9 @@ import { Clipboard, platform, resource, signal, Text, View } from "nsh";
 import { Library, Player, type LibraryTrack, type TrackDetails } from "musico-nshm";
 import { Button, Cover, Dialog, TextField } from "../ui";
 import { clock } from "./format";
+import { number } from "../language";
 import type { Store } from "../store";
+import { t as tr } from "nsh/i18n";
 
 export type DialogRequest =
   | { kind: "new-playlist"; tracks: number[] }
@@ -34,7 +36,7 @@ export function Dialogs(props: { store: Store }) {
           error.set("");
           const submit = async () => {
             if (!name().trim()) {
-              error.set("A playlist precisa de um nome.");
+              error.set(tr("dialogs.nameRequired"));
               return;
             }
             if (d.kind === "rename-playlist") await props.store.renamePlaylist(d.id, name());
@@ -47,13 +49,13 @@ export function Dialogs(props: { store: Store }) {
           return (
             <Dialog
               open
-              title={renaming ? "Renomear playlist" : "Nova playlist"}
-              confirm={renaming ? "Renomear" : "Criar"}
+              title={renaming ? tr("dialogs.renamePlaylist") : tr("common.newPlaylist")}
+              confirm={renaming ? tr("dialogs.rename") : tr("dialogs.create")}
               onConfirm={() => void submit()}
               onClose={close}
             >
               <TextField
-                label="Nome"
+                label={tr("dialogs.name")}
                 value={name()}
                 error={error()}
                 autoFocus
@@ -75,9 +77,9 @@ export function Dialogs(props: { store: Store }) {
             <Dialog
               open
               danger
-              title={`Excluir “${d.name}”?`}
-              description="As faixas continuam na biblioteca; só a playlist é excluída."
-              confirm="Excluir playlist"
+              title={tr("dialogs.deleteTitle", { name: d.name })}
+              description={tr("dialogs.deleteBody")}
+              confirm={tr("dialogs.deleteConfirm")}
               onConfirm={() => {
                 void props.store.deletePlaylist(d.id);
                 close();
@@ -100,14 +102,14 @@ export function Dialogs(props: { store: Store }) {
           return (
             <Dialog
               open
-              title="Adicionar pasta"
-              description="As músicas dessa pasta e das subpastas entram na biblioteca e são atualizadas sozinhas."
-              confirm="Adicionar"
+              title={tr("common.addFolder")}
+              description={tr("dialogs.addFolderBody")}
+              confirm={tr("dialogs.add")}
               onConfirm={() => void submit()}
               onClose={close}
             >
               <TextField
-                label="Caminho da pasta"
+                label={tr("dialogs.folderPath")}
                 value={path()}
                 error={error()}
                 autoFocus
@@ -119,13 +121,13 @@ export function Dialogs(props: { store: Store }) {
               />
               {platform.idiom === "terminal" ? null : (
                 <Button
-                  label="Escolher pasta…"
+                  label={tr("dialogs.chooseFolder")}
                   icon="folder-open"
                   class="self-start"
                   busy={picking()}
                   onPress={async () => {
                     picking.set(true);
-                    const picked = await Library.pickFolder(path());
+                    const picked = await Library.pickFolder(path(), tr("dialogs.pickTitle"));
                     picking.set(false);
                     if (picked) {
                       path.set(picked);
@@ -153,9 +155,9 @@ export function Dialogs(props: { store: Store }) {
             <Dialog
               open
               danger
-              title="Remover pasta da biblioteca?"
-              description={`As faixas de ${d.path} saem da biblioteca, das favoritas e das playlists. Os arquivos continuam no disco.`}
-              confirm="Remover pasta"
+              title={tr("dialogs.removeFolderTitle")}
+              description={tr("dialogs.removeFolderBody", { path: d.path })}
+              confirm={tr("dialogs.removeFolder")}
               onConfirm={() => {
                 void props.store.removeFolder(d.id);
                 close();
@@ -169,9 +171,6 @@ export function Dialogs(props: { store: Store }) {
   );
 }
 
-/** `n` with Brazilian separators and up to `digits` decimals. */
-const number = (n: number, digits = 0) => n.toLocaleString("pt-BR", { maximumFractionDigits: digits });
-
 /** A file size in KB, MB or GB. */
 function size(bytes: number) {
   if (bytes >= 1e9) return `${number(bytes / 1e9, 2)} GB`;
@@ -179,12 +178,12 @@ function size(bytes: number) {
   return `${number(Math.max(1, Math.round(bytes / 1e3)))} KB`;
 }
 
-/** The stream's format in one line: `FLAC · 44,1 kHz · 16 bits · Estéreo`. */
+/** The stream's format in one line: `FLAC · 44.1 kHz · 16 bits · Stereo`. */
 function stream(d: TrackDetails) {
   const parts = [d.format];
   if (d.sampleRate) parts.push(`${number(d.sampleRate / 1000, 1)} kHz`);
   if (d.bits) parts.push(`${d.bits} bits`);
-  if (d.channels) parts.push(d.channels === 1 ? "Mono" : d.channels === 2 ? "Estéreo" : `${d.channels} canais`);
+  if (d.channels) parts.push(d.channels === 1 ? tr("details.mono") : d.channels === 2 ? tr("details.stereo") : tr("details.channels", { n: d.channels }));
   return parts.filter(Boolean).join(" · ");
 }
 
@@ -212,13 +211,13 @@ function TrackDetailsDialog(props: { track: LibraryTrack; onClose: () => void })
     <Dialog
       open
       wide
-      title="Detalhes da faixa"
+      title={tr("details.title")}
       onClose={props.onClose}
       actions={
         <>
           {platform.desktop ? (
             <Button
-              label="Mostrar na pasta"
+              label={tr("details.reveal")}
               icon="folder-open"
               variant="secondary"
               onPress={async () => {
@@ -226,13 +225,13 @@ function TrackDetailsDialog(props: { track: LibraryTrack; onClose: () => void })
                   await Library.revealFile(t.path);
                   failure.set("");
                 } catch (e) {
-                  failure.set(`Não foi possível abrir o gerenciador de arquivos: ${String(e)}`);
+                  failure.set(tr("details.revealFailed", { error: String(e) }));
                 }
               }}
             />
           ) : null}
           <Button
-            label={copied() ? "Copiado" : "Copiar caminho"}
+            label={copied() ? tr("details.copied") : tr("details.copyPath")}
             icon={copied() ? "check" : "copy"}
             variant="ghost"
             onPress={async () => {
@@ -253,17 +252,17 @@ function TrackDetailsDialog(props: { track: LibraryTrack; onClose: () => void })
         </View>
       </View>
       <View>
-        <Field label="Álbum" value={d()?.album ?? ""} />
-        <Field label="Ano" value={d()?.year ?? ""} />
-        <Field label="Gênero" value={d()?.genre ?? ""} />
-        <Field label="Duração" value={clock(t.duration)} />
-        <Field label="Formato" value={d()?.found ? stream(d()!) : ""} />
-        <Field label="Bitrate" value={d()?.bitrate ? `${number(d()!.bitrate)} kbit/s` : ""} />
-        <Field label="Tamanho" value={d()?.size ? size(d()!.size) : ""} />
-        <Field label="Pasta" value={folder} />
-        <Field label="Arquivo" value={t.path.slice(folder.length + 1)} />
+        <Field label={tr("details.album")} value={d()?.album ?? ""} />
+        <Field label={tr("details.year")} value={d()?.year ?? ""} />
+        <Field label={tr("details.genre")} value={d()?.genre ?? ""} />
+        <Field label={tr("details.duration")} value={clock(t.duration)} />
+        <Field label={tr("details.format")} value={d()?.found ? stream(d()!) : ""} />
+        <Field label={tr("details.bitrate")} value={d()?.bitrate ? `${number(d()!.bitrate)} kbit/s` : ""} />
+        <Field label={tr("details.size")} value={d()?.size ? size(d()!.size) : ""} />
+        <Field label={tr("details.folder")} value={folder} />
+        <Field label={tr("details.file")} value={t.path.slice(folder.length + 1)} />
         {details.loading() ? null : d()?.found ? null : (
-          <Text class="pt-2 text-sm text-muted-foreground">Não foi possível ler o arquivo.</Text>
+          <Text class="pt-2 text-sm text-muted-foreground">{tr("details.unreadable")}</Text>
         )}
         {failure() ? <Text class="pt-2 text-sm text-destructive">{failure()}</Text> : null}
       </View>

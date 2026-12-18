@@ -14,6 +14,7 @@ import { NowPlaying } from "./NowPlaying";
 import { QueuePanel } from "./QueuePanel";
 import { Background } from "./Background";
 import { clock, count, total } from "./format";
+import { t as tr } from "nsh/i18n";
 
 /** Below this width the sidebar keeps only its icons and the player bar is shorter. */
 const MEDIUM = 1100;
@@ -49,15 +50,15 @@ function Header(props: { store: Store }) {
     const sec = s();
     switch (sec.kind) {
       case "all":
-        return store.query().trim() ? "Busca" : "Todas as faixas";
+        return store.query().trim() ? tr("sections.search") : tr("sections.all");
       case "favorites":
-        return "Favoritas";
+        return tr("sections.favorites");
       case "playlist":
-        return playlist()?.name ?? "Playlist";
+        return playlist()?.name ?? tr("sections.playlist");
       case "folder":
         return basename(sec.path);
       case "settings":
-        return "Configurações";
+        return tr("sections.settings");
     }
   };
   const summary = () => {
@@ -73,7 +74,7 @@ function Header(props: { store: Store }) {
         {s().kind === "folder" && !folderRoot() ? (
           <IconButton
             icon="chevron-left"
-            label="Pasta de cima"
+            label={tr("library.parentFolder")}
             onPress={() => {
               const sec = s();
               if (sec.kind === "folder") store.open({ kind: "folder", path: parent(sec.path) });
@@ -87,15 +88,15 @@ function Header(props: { store: Store }) {
           {summary() ? <Text class="text-sm text-muted-foreground">{summary()}</Text> : null}
         </View>
         {playlist() ? (
-          <Menu trigger={<IconButton icon="ellipsis" label="Ações da playlist" variant="secondary" />}>
+          <Menu trigger={<IconButton icon="ellipsis" label={tr("library.playlistActions")} variant="secondary" />}>
             <MenuItem
-              label="Renomear…"
+              label={tr("common.rename")}
               icon="pencil"
               onSelect={() => dialog.set({ kind: "rename-playlist", id: playlist()!.id, name: playlist()!.name })}
             />
             <MenuSeparator />
             <MenuItem
-              label="Excluir playlist…"
+              label={tr("common.deletePlaylist")}
               icon="trash-2"
               destructive
               onSelect={() => dialog.set({ kind: "delete-playlist", id: playlist()!.id, name: playlist()!.name })}
@@ -106,7 +107,7 @@ function Header(props: { store: Store }) {
       {s().kind === "all" && store.folders().length ? (
         <SearchField
           value={store.query()}
-          placeholder="Buscar por título, artista ou arquivo"
+          placeholder={tr("library.searchPlaceholder")}
           onChange={(v) => store.query.set(v)}
           class="max-w-md"
         />
@@ -125,20 +126,20 @@ function Nothing(props: { store: Store }) {
       {!store.folders().length ? (
         <Empty
           icon="folder-plus"
-          title="Sua biblioteca está vazia"
-          description="Adicione uma pasta com músicas. Ela e as subpastas são varridas e acompanhadas."
-          action={<Button label="Adicionar pasta" icon="folder-plus" variant="primary" onPress={() => dialog.set({ kind: "add-folder" })} />}
+          title={tr("library.emptyTitle")}
+          description={tr("library.emptyBody")}
+          action={<Button label={tr("common.addFolder")} icon="folder-plus" variant="primary" onPress={() => dialog.set({ kind: "add-folder" })} />}
         />
       ) : s().kind === "all" && store.query().trim() ? (
-        <Empty icon="search" title="Nada encontrado" description="Tente outro título, artista ou nome de arquivo." />
+        <Empty icon="search" title={tr("library.notFound")} description={tr("library.notFoundBody")} />
       ) : s().kind === "favorites" ? (
-        <Empty icon="heart" title="Nenhuma favorita ainda" description="Toque no coração de uma faixa para trazê-la para cá." />
+        <Empty icon="heart" title={tr("library.noFavorites")} description={tr("library.noFavoritesBody")} />
       ) : s().kind === "playlist" ? (
-        <Empty icon="list-plus" title="Playlist vazia" description="Adicione faixas pelo menu de ações de cada uma, em “Adicionar à playlist”." />
+        <Empty icon="list-plus" title={tr("library.emptyPlaylist")} description={tr("library.emptyPlaylistBody")} />
       ) : store.scan().scanning ? (
-        <Empty icon="loader-circle" title="Procurando músicas…" />
+        <Empty icon="loader-circle" title={tr("common.searching")} />
       ) : (
-        <Empty icon="music" title="Nenhuma faixa aqui" />
+        <Empty icon="music" title={tr("library.noTracks")} />
       )}
     </>
   );
@@ -246,7 +247,7 @@ export function LibraryScreen(props: { player: Player; library: Library; /** The
 /** Behind the overlaid queue: a press or Escape closes it (the key goes with the scrim). */
 function QueueScrim(props: { onClose: () => void }) {
   keymap.bind("escape", props.onClose);
-  return <View class="absolute inset-0 bg-(--scrim)" onPress={props.onClose} accessibilityLabel="Fechar a fila" />;
+  return <View class="absolute inset-0 bg-(--scrim)" onPress={props.onClose} accessibilityLabel={tr("common.closeQueue")} />;
 }
 
 export { clock };

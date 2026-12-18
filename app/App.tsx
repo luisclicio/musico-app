@@ -4,6 +4,7 @@ import { Library, Player } from "musico-nshm";
 import { keepPlaying, loadBackground, useDaemon } from "./src/background";
 import { quit } from "./src/quit";
 import { loadPreferences } from "./src/store";
+import { loadLanguage } from "./src/language";
 import { loadTitleBarMode, titleBarOptions } from "./src/window";
 import { LibraryScreen } from "./src/screens/LibraryScreen";
 
@@ -14,6 +15,7 @@ const library = new Library();
 
 // Before the window opens: it is made with the title bar it had.
 await loadTitleBarMode();
+await loadLanguage();
 await loadPreferences();
 await loadBackground();
 

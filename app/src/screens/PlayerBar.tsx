@@ -5,7 +5,8 @@
 import { signal, Text, View } from "nsh";
 import { Cover, FadeOnChange, IconButton, Slider } from "../ui";
 import type { Store } from "../store";
-import { clock } from "./format";
+import { clock, errorText } from "./format";
+import { t as tr } from "nsh/i18n";
 
 /** full: from 1100 pt; medium: every control, shorter; narrow: under 820; tiny: under 520. */
 export type BarSize = "full" | "medium" | "narrow" | "tiny";
@@ -24,7 +25,7 @@ export function PlayerBar(props: { store: Store; size: BarSize }) {
   const track = () => (
     <View
       role="button"
-      accessibilityLabel={idle() ? "Nada tocando" : `Tocando agora: ${state().title}`}
+      accessibilityLabel={idle() ? tr("common.nothingPlaying") : tr("player.playingNow", { title: state().title })}
       disabled={idle()}
       onPress={() => store.view.set("now-playing")}
       class={`min-w-0 flex-row items-center gap-3 rounded-(--radius) ${small() ? "flex-1" : props.size === "medium" ? "w-52" : "w-64"}`}
@@ -33,10 +34,10 @@ export function PlayerBar(props: { store: Store; size: BarSize }) {
         <Cover path={current()?.cover || undefined} size="bar" />
         <View class="min-w-0 flex-1 gap-0.5">
           <Text class="text-sm font-medium text-foreground" style={{ numberOfLines: 1 }}>
-            {state().title || "Nada tocando"}
+            {state().title || tr("common.nothingPlaying")}
           </Text>
           <Text class="text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
-            {state().error || state().artist || (idle() ? "Escolha uma faixa para tocar" : "")}
+            {errorText(state().error) || state().artist || (idle() ? tr("player.choose") : "")}
           </Text>
         </View>
       </FadeOnChange>
@@ -46,17 +47,17 @@ export function PlayerBar(props: { store: Store; size: BarSize }) {
   const heart = () => (
     <IconButton
       icon={current()?.favorite ? "heart-filled" : "heart"}
-      label={current()?.favorite ? "Desfavoritar" : "Favoritar"}
+      label={current()?.favorite ? tr("player.unfavorite") : tr("common.favorite")}
       selected={current()?.favorite ?? false}
       disabled={!current()}
       onPress={() => current() && void store.toggleFavorite(current()!.id)}
     />
   );
-  const previous = () => <IconButton icon="skip-back" label="Anterior" disabled={idle()} onPress={() => store.player.previous()} />;
+  const previous = () => <IconButton icon="skip-back" label={tr("common.previous")} disabled={idle()} onPress={() => store.player.previous()} />;
   const play = () => (
     <IconButton
       icon={playing() ? "pause-filled" : "play-filled"}
-      label={playing() ? "Pausar" : "Tocar"}
+      label={playing() ? tr("common.pause") : tr("common.play")}
       variant="primary"
       round
       size="lg"
@@ -64,11 +65,11 @@ export function PlayerBar(props: { store: Store; size: BarSize }) {
       onPress={() => store.toggle()}
     />
   );
-  const next = () => <IconButton icon="skip-forward" label="Próxima" disabled={idle()} onPress={() => store.player.next()} />;
+  const next = () => <IconButton icon="skip-forward" label={tr("common.next")} disabled={idle()} onPress={() => store.player.next()} />;
   const queue = () => (
     <IconButton
       icon="list-ordered"
-      label={store.queueOpen() ? "Fechar a fila" : "Fila"}
+      label={store.queueOpen() ? tr("common.closeQueue") : tr("common.queue")}
       selected={store.queueOpen()}
       onPress={() => store.queueOpen.update((open) => !open)}
     />
@@ -88,7 +89,7 @@ export function PlayerBar(props: { store: Store; size: BarSize }) {
           {play()}
           {next()}
           {props.size === "tiny" ? null : queue()}
-          <IconButton icon="chevron-up" label="Tocando agora" disabled={idle()} onPress={() => store.view.set("now-playing")} />
+          <IconButton icon="chevron-up" label={tr("common.nowPlaying")} disabled={idle()} onPress={() => store.view.set("now-playing")} />
         </View>
       </View>
   );
@@ -101,7 +102,7 @@ export function PlayerBar(props: { store: Store; size: BarSize }) {
         <View class="flex-row items-center gap-2">
           <IconButton
             icon="shuffle"
-            label={state().shuffle ? "Desligar aleatório" : "Aleatório"}
+            label={state().shuffle ? tr("common.shuffleOff") : tr("common.shuffle")}
             selected={state().shuffle}
             onPress={() => store.toggleShuffle()}
           />
@@ -110,7 +111,7 @@ export function PlayerBar(props: { store: Store; size: BarSize }) {
           {next()}
           <IconButton
             icon={state().repeat === "one" ? "repeat-1" : "repeat"}
-            label={state().repeat === "off" ? "Repetir tudo" : state().repeat === "all" ? "Repetir esta faixa" : "Não repetir"}
+            label={state().repeat === "off" ? tr("common.repeatAll") : state().repeat === "all" ? tr("common.repeatOne") : tr("common.repeatOff")}
             selected={state().repeat !== "off"}
             onPress={() => store.cycleRepeat()}
           />
@@ -121,7 +122,7 @@ export function PlayerBar(props: { store: Store; size: BarSize }) {
           </Text>
           <Slider
             class="flex-1"
-            label="Posição"
+            label={tr("common.position")}
             value={dragging() ?? state().position}
             max={Math.max(state().duration, 1)}
             disabled={idle()}
@@ -140,11 +141,11 @@ export function PlayerBar(props: { store: Store; size: BarSize }) {
         {queue()}
         <IconButton
           icon={volume() === 0 ? "volume-x" : volume() < 0.5 ? "volume-1" : "volume-2"}
-          label={volume() === 0 ? "Ativar som" : "Silenciar"}
+          label={volume() === 0 ? tr("common.unmute") : tr("common.mute")}
           onPress={() => store.toggleMute()}
         />
-        <Slider class={props.size === "medium" ? "w-16" : "w-28"} label="Volume" value={volume()} max={1} step={0.01} onChange={(v) => store.setVolume(v)} />
-        <IconButton icon="maximize-2" label="Tocando agora" disabled={idle()} onPress={() => store.view.set("now-playing")} />
+        <Slider class={props.size === "medium" ? "w-16" : "w-28"} label={tr("common.volume")} value={volume()} max={1} step={0.01} onChange={(v) => store.setVolume(v)} />
+        <IconButton icon="maximize-2" label={tr("common.nowPlaying")} disabled={idle()} onPress={() => store.view.set("now-playing")} />
       </View>
     </View>
   );

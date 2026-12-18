@@ -2,17 +2,28 @@
 // fictitious tracks (`src/Demo.tsx`): Rust does the work behind every step.
 import { expect, open, test } from "nsh/test";
 
+/**
+ * The tests read the Portuguese text: they open the app in pt-BR whatever the
+ * machine's language, by the app's own saved choice (a terminal run does not
+ * take `open`'s `locale`).
+ */
+const pt = <T extends object>(options: T & { storage?: Record<string, string> }) => ({
+  locale: "pt-BR",
+  ...options,
+  storage: { "musico.language": "pt-BR", ...options.storage },
+});
+
 const wide = { width: 1200, height: 800 };
 
 test("lists every track and nothing plays at first", async () => {
-  const app = await open("./src/Demo.tsx", wide);
+  const app = await open("./src/Demo.tsx", pt(wide));
   await app.waitFor("text:Maré Alta");
   expect(app.texts()).toContain("Nada tocando");
   expect(app.texts()).toContain("6 faixas · 21 min");
 });
 
 test("a row plays its list; the bar follows, pauses and skips", async () => {
-  const app = await open("./src/Demo.tsx", wide);
+  const app = await open("./src/Demo.tsx", pt(wide));
   await app.press("label:Concreto e Flor, Os Paralelos");
   await app.waitFor("id:duration");
   await app.waitFor("text:3:21");
@@ -24,7 +35,7 @@ test("a row plays its list; the bar follows, pauses and skips", async () => {
 });
 
 test("search ignores accents and says when nothing matches", async () => {
-  const app = await open("./src/Demo.tsx", wide);
+  const app = await open("./src/Demo.tsx", pt(wide));
   await app.type("label:Buscar por título, artista ou arquivo", "cafe");
   await app.waitFor("text:Café Frio");
   expect(app.texts()).not.toContain("Maré Alta");
@@ -33,7 +44,7 @@ test("search ignores accents and says when nothing matches", async () => {
 });
 
 test("a favorite shows in Favoritas", async () => {
-  const app = await open("./src/Demo.tsx", wide);
+  const app = await open("./src/Demo.tsx", pt(wide));
   await app.waitFor("text:Avenida Sul");
   await app.press("label:Ações de Avenida Sul");
   await app.press("text:Favoritar");
@@ -43,7 +54,7 @@ test("a favorite shows in Favoritas", async () => {
 });
 
 test("a new playlist from a track's menu, renamed, then deleted", async () => {
-  const app = await open("./src/Demo.tsx", wide);
+  const app = await open("./src/Demo.tsx", pt(wide));
   await app.press("label:Ações de Maré Alta");
   await app.press("text:Adicionar à playlist");
   await app.press("text:Nova playlist…");
@@ -67,14 +78,14 @@ test("a new playlist from a track's menu, renamed, then deleted", async () => {
 });
 
 test("a playlist needs a name", async () => {
-  const app = await open("./src/Demo.tsx", wide);
+  const app = await open("./src/Demo.tsx", pt(wide));
   await app.press("label:Nova playlist");
   await app.press("text:Criar");
   await app.waitFor("text:A playlist precisa de um nome.");
 });
 
 test("folders browse into their subfolders", async () => {
-  const app = await open("./src/Demo.tsx", wide);
+  const app = await open("./src/Demo.tsx", pt(wide));
   await app.press("label:Pastas");
   await app.press("label:Lívia Torres");
   await app.waitFor("text:Janela Aberta");
@@ -84,7 +95,7 @@ test("folders browse into their subfolders", async () => {
 });
 
 test("a narrow window keeps the sidebar's icons", async () => {
-  const app = await open("./src/Demo.tsx", { width: 600, height: 800 });
+  const app = await open("./src/Demo.tsx", pt({ width: 600, height: 800 }));
   await app.waitFor("text:Maré Alta");
   expect(app.texts()).not.toContain("Playlists");
   await app.press("label:Favoritas");
@@ -92,7 +103,7 @@ test("a narrow window keeps the sidebar's icons", async () => {
 });
 
 test("shuffle and repeat show their state and survive a restart", async () => {
-  const app = await open("./src/Demo.tsx", wide);
+  const app = await open("./src/Demo.tsx", pt(wide));
   await app.press("label:Maré Alta, Lívia Torres");
   await app.press("label:Aleatório");
   await app.waitFor("label:Desligar aleatório");
@@ -103,19 +114,19 @@ test("shuffle and repeat show their state and survive a restart", async () => {
   const saved = app.storage();
   expect(JSON.parse(saved["musico.player"])).toEqual({ volume: 1, muted: false, shuffle: true, repeat: "one" });
 
-  const again = await open("./src/Demo.tsx", { ...wide, storage: saved });
+  const again = await open("./src/Demo.tsx", pt({ ...wide, storage: saved }));
   await again.waitFor("label:Desligar aleatório");
   await again.waitFor("label:Não repetir");
 });
 
 test("the duplicates setting is kept between launches", async () => {
-  const app = await open("./src/Demo.tsx", wide);
+  const app = await open("./src/Demo.tsx", pt(wide));
   await app.press("label:Configurações");
   await app.press("label:Não mostrar músicas repetidas");
   await app.waitFor("text:Listas");
   const saved = app.storage();
   expect(JSON.parse(saved["musico.library"])).toEqual({ hideDuplicates: true });
-  const again = await open("./src/Demo.tsx", { ...wide, storage: saved });
+  const again = await open("./src/Demo.tsx", pt({ ...wide, storage: saved }));
   await again.press("label:Configurações");
   await again.press("label:Não mostrar músicas repetidas");
   await again.waitFor("text:Listas");
@@ -124,14 +135,14 @@ test("the duplicates setting is kept between launches", async () => {
 
 test("the title bar setting is kept between launches", async () => {
   // Headless runs are not a desktop: the setting's row is not there.
-  const app = await open("./src/Demo.tsx", { ...wide, storage: { "musico.window": JSON.stringify({ titleBar: "system" }) } });
+  const app = await open("./src/Demo.tsx", pt({ ...wide, storage: { "musico.window": JSON.stringify({ titleBar: "system" }) } }));
   await app.waitFor("text:Maré Alta");
   expect(app.shows("label:Fechar")).toBe(false);
   expect(app.storage()["musico.window"]).toBe(JSON.stringify({ titleBar: "system" }));
 });
 
 test("the queue lists what comes next and can be changed", async () => {
-  const app = await open("./src/Demo.tsx", wide);
+  const app = await open("./src/Demo.tsx", pt(wide));
   await app.press("label:Concreto e Flor, Os Paralelos");
   await app.press("label:Fila");
   await app.waitFor("text:4 faixas · 15 min");
@@ -144,7 +155,7 @@ test("the queue lists what comes next and can be changed", async () => {
 });
 
 test("the now-playing page shows the track and goes back", async () => {
-  const app = await open("./src/Demo.tsx", wide);
+  const app = await open("./src/Demo.tsx", pt(wide));
   await app.press("label:Maré Alta, Lívia Torres");
   await app.press("label:Tocando agora");
   await app.waitFor("text:Tocando de Todas as faixas");
@@ -155,7 +166,7 @@ test("the now-playing page shows the track and goes back", async () => {
 });
 
 test("the theme choice is kept between launches", async () => {
-  const app = await open("./src/Demo.tsx", wide);
+  const app = await open("./src/Demo.tsx", pt(wide));
   await app.press("label:Configurações");
   await app.press("label:Claro");
   await app.waitFor("text:Aparência");
@@ -163,7 +174,7 @@ test("the theme choice is kept between launches", async () => {
 });
 
 test("a queued track dragged to the top plays next", async () => {
-  const app = await open("./src/Demo.tsx", wide);
+  const app = await open("./src/Demo.tsx", pt(wide));
   await app.press("label:Avenida Sul, Os Paralelos");
   await app.press("label:Fila");
   await app.waitFor("text:6 faixas · 21 min");
@@ -180,7 +191,7 @@ test("a queued track dragged to the top plays next", async () => {
 });
 
 test("with nothing chosen, play plays the list on screen from the top", async () => {
-  const app = await open("./src/Demo.tsx", wide);
+  const app = await open("./src/Demo.tsx", pt(wide));
   await app.press("label:Favoritas");
   expect(app.enabled("label:Tocar")).toBe(false);
   await app.press("label:Todas as faixas");
@@ -191,7 +202,7 @@ test("with nothing chosen, play plays the list on screen from the top", async ()
 });
 
 test("a track's menu shows its details", async () => {
-  const app = await open("./src/Demo.tsx", wide);
+  const app = await open("./src/Demo.tsx", pt(wide));
   await app.press("label:Ações de Café Frio");
   await app.press("label:Detalhes…");
   await app.waitFor("text:Detalhes da faixa");
@@ -203,7 +214,7 @@ test("a track's menu shows its details", async () => {
 });
 
 test("muting keeps the level, and both are kept between launches", async () => {
-  const app = await open("./src/Demo.tsx", { ...wide, storage: { "musico.player": JSON.stringify({ volume: 0.4, muted: false, shuffle: false, repeat: "off" }) } });
+  const app = await open("./src/Demo.tsx", pt({ ...wide, storage: { "musico.player": JSON.stringify({ volume: 0.4, muted: false, shuffle: false, repeat: "off" }) } }));
   await app.waitFor("label:Silenciar");
   await app.press("label:Silenciar");
   await app.waitFor("label:Ativar som");
@@ -214,14 +225,14 @@ test("muting keeps the level, and both are kept between launches", async () => {
 });
 
 test("a muted player opens muted, an old saved 0 opens at full volume", async () => {
-  const muted = await open("./src/Demo.tsx", { ...wide, storage: { "musico.player": JSON.stringify({ volume: 0.4, muted: true, shuffle: false, repeat: "off" }) } });
+  const muted = await open("./src/Demo.tsx", pt({ ...wide, storage: { "musico.player": JSON.stringify({ volume: 0.4, muted: true, shuffle: false, repeat: "off" }) } }));
   await muted.waitFor("label:Ativar som");
-  const old = await open("./src/Demo.tsx", { ...wide, storage: { "musico.player": JSON.stringify({ volume: 0, shuffle: false, repeat: "off" }) } });
+  const old = await open("./src/Demo.tsx", pt({ ...wide, storage: { "musico.player": JSON.stringify({ volume: 0, shuffle: false, repeat: "off" }) } }));
   await old.waitFor("label:Silenciar");
 });
 
 test("a narrow window keeps the queue: it opens over the list and Escape closes it", async () => {
-  const app = await open("./src/Demo.tsx", { width: 700, height: 700 });
+  const app = await open("./src/Demo.tsx", pt({ width: 700, height: 700 }));
   await app.press("label:Avenida Sul, Os Paralelos");
   await app.press("label:Fila");
   await app.waitFor("text:A seguir");
@@ -230,7 +241,7 @@ test("a narrow window keeps the queue: it opens over the list and Escape closes 
 });
 
 test("the tiny bar's track opens the page with every control", async () => {
-  const app = await open("./src/Demo.tsx", { width: 400, height: 760 });
+  const app = await open("./src/Demo.tsx", pt({ width: 400, height: 760 }));
   await app.press("label:Avenida Sul, Os Paralelos");
   expect(app.shows("label:Posição")).toBe(false);
   await app.press("label:Tocando agora: Avenida Sul");
@@ -241,7 +252,7 @@ test("the tiny bar's track opens the page with every control", async () => {
 });
 
 test("favoriting a track keeps the list where it was scrolled", async () => {
-  const app = await open("./src/Demo.tsx", { width: 1200, height: 460 });
+  const app = await open("./src/Demo.tsx", pt({ width: 1200, height: 460 }));
   const row = "label:Maré Alta, Lívia Torres";
   await app.waitFor(row);
   await app.scroll(row, 200);
@@ -251,4 +262,23 @@ test("favoriting a track keeps the list where it was scrolled", async () => {
   await app.waitFor(`${row} >> label:Remover das favoritas`);
   await app.wait(300);
   expect(app.layout(row)!.y).toBe(before);
+});
+
+test("on an English system the app is in English", async () => {
+  const app = await open("./src/Demo.tsx", { ...wide, locale: "en-US" });
+  await app.waitFor("text:Maré Alta");
+  expect(app.texts()).toContain("Nothing playing");
+  expect(app.texts()).toContain("6 tracks · 21 min");
+  expect(app.texts()).toContain("All tracks");
+});
+
+test("the language picked in the settings applies at once and is kept", async () => {
+  const app = await open("./src/Demo.tsx", pt(wide));
+  await app.press("label:Configurações");
+  await app.press("label:Idioma");
+  await app.press("text:English");
+  await app.waitFor("text:Library folders");
+  expect(app.storage()["musico.language"]).toBe("en");
+  const again = await open("./src/Demo.tsx", pt({ ...wide, storage: app.storage() }));
+  await again.waitFor("text:Nothing playing");
 });

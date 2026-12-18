@@ -1,13 +1,15 @@
 // Settings, in two columns that stack in a narrow window: the library's
 // folders and lists, then the appearance and the window.
 import { platform, Scroll, View } from "nsh";
-import { Button, Group, IconButton, IconSlot, ListRow, Segmented, SettingRow, SwitchRow } from "../ui";
+import { Button, Group, Select, IconButton, IconSlot, ListRow, Segmented, SettingRow, SwitchRow } from "../ui";
 import { coverAccent, scheme, setCoverAccent, setScheme, type SchemeChoice } from "../appearance";
 import { setTitleBarMode, titleBarMode } from "../window";
 import { keepPlaying, notifyTracks, setKeepPlaying, setNotifyTracks, setUseDaemon, useDaemon } from "../background";
+import { language, setLanguage, type LanguageChoice } from "../language";
 import type { Store } from "../store";
 import { dialog } from "./dialogs";
 import { count } from "./format";
+import { t as tr } from "nsh/i18n";
 
 export function Settings(props: { store: Store }) {
   const store = props.store;
@@ -16,8 +18,8 @@ export function Settings(props: { store: Store }) {
       <View class="flex-row flex-wrap gap-8 px-6 pb-6">
         <View class="min-w-0 shrink grow basis-96 gap-8">
           <Group
-            title="Pastas da biblioteca"
-            description="As músicas dessas pastas e das subpastas formam a biblioteca. Mudanças no disco entram sozinhas."
+            title={tr("settings.folders")}
+            description={tr("settings.foldersBody")}
           >
             <View class="gap-0.5 p-1">
               <Each of={store.folders()} key={(f) => f.id}>
@@ -30,7 +32,7 @@ export function Settings(props: { store: Store }) {
                     trailing={
                       <IconButton
                         icon="trash-2"
-                        label={`Remover ${f().path}`}
+                        label={tr("settings.removeFolder", { path: f().path })}
                         size="sm"
                         onPress={() => dialog.set({ kind: "remove-folder", id: f().id, path: f().path })}
                       />
@@ -40,9 +42,9 @@ export function Settings(props: { store: Store }) {
               </Each>
             </View>
             <View class={`flex-row flex-wrap gap-2 px-4 py-3 ${store.folders().length ? "border-t border-border" : ""}`}>
-              <Button label="Adicionar pasta" icon="folder-plus" onPress={() => dialog.set({ kind: "add-folder" })} />
+              <Button label={tr("common.addFolder")} icon="folder-plus" onPress={() => dialog.set({ kind: "add-folder" })} />
               <Button
-                label="Atualizar biblioteca"
+                label={tr("settings.rescan")}
                 icon="refresh-cw"
                 variant="ghost"
                 busy={store.scan().scanning}
@@ -52,10 +54,10 @@ export function Settings(props: { store: Store }) {
             </View>
           </Group>
 
-          <Group title="Listas">
+          <Group title={tr("settings.lists")}>
             <SwitchRow
-              label="Não mostrar músicas repetidas"
-              description="Cópias da mesma música (mesmo título, artista e duração) aparecem uma vez só; fica a que tem capa. Playlists e favoritas mostram tudo."
+              label={tr("settings.hideDuplicates")}
+              description={tr("settings.hideDuplicatesBody")}
               checked={store.hideDuplicates()}
               onChange={(on) => store.setHideDuplicates(on)}
             />
@@ -63,61 +65,78 @@ export function Settings(props: { store: Store }) {
         </View>
 
         <View class="min-w-0 shrink grow basis-96 gap-8">
-          <Group title="Aparência">
+          <Group title={tr("settings.appearance")}>
             <SettingRow
-              label="Tema"
+              label={tr("settings.theme")}
               control={
                 <Segmented<SchemeChoice>
-                  label="Tema"
+                  label={tr("settings.theme")}
                   value={scheme()}
                   options={[
-                    { value: "system", label: "Igual ao sistema", icon: "monitor" },
-                    { value: "dark", label: "Escuro", icon: "moon" },
-                    { value: "light", label: "Claro", icon: "sun" },
+                    { value: "system", label: tr("settings.themeSystem"), icon: "monitor" },
+                    { value: "dark", label: tr("settings.themeDark"), icon: "moon" },
+                    { value: "light", label: tr("settings.themeLight"), icon: "sun" },
                   ]}
                   onChange={setScheme}
                 />
               }
             />
+            <SettingRow
+              divided
+              label={tr("settings.language")}
+              control={
+                <Select<LanguageChoice>
+                  label={tr("settings.language")}
+                  value={language()}
+                  options={[
+                    { value: "system", label: tr("settings.languageSystem") },
+                    // Each language by its own name, as a picker of languages shows them.
+                    { value: "pt-BR", label: "Português (Brasil)" },
+                    { value: "en", label: "English" },
+                  ]}
+                  onChange={(choice) => setLanguage(choice)}
+                />
+              }
+            />
             <SwitchRow
               divided
-              label="Cor de destaque da capa"
-              description="Os controles assumem a cor da capa que está tocando."
+              label={tr("settings.coverAccent")}
+              description={tr("settings.coverAccentBody")}
               checked={coverAccent()}
               onChange={setCoverAccent}
             />
           </Group>
 
           {platform.desktop && platform.idiom !== "terminal" ? (
-            <Group title="Janela">
+            <Group title={tr("settings.window")}>
               <SwitchRow
-                label="Usar a barra de título do Musico"
-                description="Desligado, a janela usa a barra de título do sistema."
+                label={tr("settings.titleBar")}
+                description={tr("settings.titleBarBody")}
                 checked={titleBarMode() === "app"}
                 onChange={(on) => setTitleBarMode(on ? "app" : "system")}
               />
             </Group>
           ) : null}
-          <Group title="Segundo plano">
+          <Group title={tr("settings.background")}>
             {platform.desktop && platform.idiom !== "terminal" ? (
               <>
                 <SwitchRow
-                  label="Fechar a janela deixa a música tocando"
-                  description="O Musico continua no ícone da bandeja. Desligado, fechar a janela sai do app."
+                  label={tr("settings.keepPlaying")}
+                  description={tr("settings.keepPlayingBody")}
                   checked={keepPlaying()}
                   onChange={setKeepPlaying}
                 />
                 <SwitchRow
-                  label="Notificação ao trocar de faixa"
-                  description="Só enquanto a janela não está em primeiro plano."
+                  label={tr("settings.notify")}
+                  description={tr("settings.notifyBody")}
                   checked={notifyTracks()}
                   onChange={setNotifyTracks}
                 />
               </>
             ) : null}
             <SwitchRow
-              label="Usar o serviço musicod"
-              description={`A janela e o terminal controlam o mesmo player. Desligado, cada um toca no próprio processo. Vale na próxima abertura${store.player.shared ? "" : "; agora o player é deste processo"}.`}
+              label={tr("settings.daemon")}
+              description={store.player.shared ? tr("settings.daemonBody") : tr("settings.daemonBodyLocal")}
               checked={useDaemon()}
               onChange={setUseDaemon}
             />

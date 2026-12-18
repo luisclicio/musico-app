@@ -1,5 +1,16 @@
 import { expect, open, test } from "nsh/test";
 
+/**
+ * The tests read the Portuguese text: they open the app in pt-BR whatever the
+ * machine's language, by the app's own saved choice (a terminal run does not
+ * take `open`'s `locale`).
+ */
+const pt = <T extends object>(options: T & { storage?: Record<string, string> }) => ({
+  locale: "pt-BR",
+  ...options,
+  storage: { "musico.language": "pt-BR", ...options.storage },
+});
+
 // The terminal layout: run with `nsh test Tui.test.tsx --target tui`.
 // Headless runs are never a terminal, so there each test returns at once.
 
@@ -20,7 +31,7 @@ async function lines(app: Awaited<ReturnType<typeof open>>) {
 }
 
 test("the keys move, play and open the queue", async () => {
-  const app = await open("./src/Demo.tsx", big);
+  const app = await open("./src/Demo.tsx", pt(big));
   if (!(await terminal(app))) return;
   await app.waitFor("text:Maré Alta · Lívia Torres");
   await app.keyboard.press("down");
@@ -34,7 +45,7 @@ test("the keys move, play and open the queue", async () => {
 });
 
 test("a track's keys: favorite, add to a playlist, details", async () => {
-  const app = await open("./src/Demo.tsx", big);
+  const app = await open("./src/Demo.tsx", pt(big));
   if (!(await terminal(app))) return;
   await app.waitFor("text:Maré Alta · Lívia Torres");
   await app.keyboard.press("f");
@@ -48,7 +59,7 @@ test("a track's keys: favorite, add to a playlist, details", async () => {
 });
 
 test("the sections are on 1 to 4 and the help on ?", async () => {
-  const app = await open("./src/Demo.tsx", big);
+  const app = await open("./src/Demo.tsx", pt(big));
   if (!(await terminal(app))) return;
   await app.waitFor("text:Maré Alta · Lívia Torres");
   await app.keyboard.press("3");
@@ -60,7 +71,7 @@ test("the sections are on 1 to 4 and the help on ?", async () => {
 });
 
 test("the now-playing page and back", async () => {
-  const app = await open("./src/Demo.tsx", big);
+  const app = await open("./src/Demo.tsx", pt(big));
   if (!(await terminal(app))) return;
   await app.waitFor("text:Maré Alta · Lívia Torres");
   await app.keyboard.press("enter");
@@ -71,7 +82,7 @@ test("the now-playing page and back", async () => {
 });
 
 test("a narrow terminal shows one pane: the list, the sections on Tab, the queue on q", async () => {
-  const app = await open("./src/Demo.tsx", { width: 640, height: 480 });
+  const app = await open("./src/Demo.tsx", pt({ width: 640, height: 480 }));
   if (!(await terminal(app))) return;
   await app.waitFor("text:Maré Alta · Lívia Torres");
   expect(app.texts()).not.toContain("Biblioteca");
@@ -88,7 +99,7 @@ test("a narrow terminal shows one pane: the list, the sections on Tab, the queue
 });
 
 test("the queue's keys: move with K and J, clear with C", async () => {
-  const app = await open("./src/Demo.tsx", big);
+  const app = await open("./src/Demo.tsx", pt(big));
   if (!(await terminal(app))) return;
   await app.waitFor("text:Maré Alta · Lívia Torres");
   await app.keyboard.press("enter");
@@ -104,7 +115,7 @@ test("the queue's keys: move with K and J, clear with C", async () => {
 });
 
 test("the settings open on a comma, and Escape goes back", async () => {
-  const app = await open("./src/Demo.tsx", big);
+  const app = await open("./src/Demo.tsx", pt(big));
   if (!(await terminal(app))) return;
   await app.waitFor("text:Maré Alta · Lívia Torres");
   await app.keyboard.press(",");
@@ -123,7 +134,7 @@ test("the settings open on a comma, and Escape goes back", async () => {
 });
 
 test("the sidebar's selection skips the group titles", async () => {
-  const app = await open("./src/Demo.tsx", big);
+  const app = await open("./src/Demo.tsx", pt(big));
   if (!(await terminal(app))) return;
   await app.waitFor("text:Maré Alta · Lívia Torres");
   await app.keyboard.press("tab");
@@ -137,7 +148,7 @@ test("the sidebar's selection skips the group titles", async () => {
 });
 
 test("the selection follows the track that plays", async () => {
-  const app = await open("./src/Demo.tsx", { width: 1120, height: 160 });
+  const app = await open("./src/Demo.tsx", pt({ width: 1120, height: 160 }));
   if (!(await terminal(app))) return;
   await app.waitFor("text:Avenida Sul · Os Paralelos");
   await app.keyboard.press("enter");
@@ -147,4 +158,13 @@ test("the selection follows the track that plays", async () => {
   const screen = await lines(app);
   expect(screen.some((l) => l.includes("▶   6  Maré Alta"))).toBe(true);
   expect(screen.some((l) => l.includes("1  Avenida Sul"))).toBe(false);
+});
+
+test("the terminal follows the language too", async () => {
+  const app = await open("./src/Demo.tsx", { ...big, locale: "en-US" });
+  if (!(await terminal(app))) return;
+  await app.waitFor("text:Maré Alta · Lívia Torres");
+  const screen = (await lines(app)).join("\n");
+  expect(screen).toContain("Tracks");
+  expect(screen).toContain("help");
 });

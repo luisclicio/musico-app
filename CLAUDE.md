@@ -21,6 +21,7 @@ So far there is a real playback engine, the SQLite library, the library window (
   - `App.tsx`: the entry, with the real player and library.
   - `theme.json`: the theme tokens (`nsh.json` `"theme"`). `DESIGN.md`: the design standards and each screen's motion inventory.
   - `src/ui/`: the styled `ui` layer (one file per family, Lucide icons in `ui/icons/`). Screens import only from `../ui`. `src/Gallery.tsx` shows every component (`nsh run src/Gallery.tsx`).
+  - `locales/` (`en.yml`, `pt-BR.yml`): every text on screen, read with `t` from `nsh/i18n` (imported as `tr`). A new text gets a key in both files. `src/language.ts` keeps the language picked (the system's by default).
   - `src/background.ts`, `src/window.ts`: preferences read before `mount` (background, title bar).
   - `src/store.ts`: on-screen state; lists are `resource`s refetched when the library's `onChange` bumps a version.
   - `src/screens/`: the library window (`LibraryScreen`, `Sidebar`, `TrackList`, `PlayerBar`, `Settings`, `dialogs`).
@@ -98,7 +99,7 @@ Mockups are generated from Python. Never edit `design.figcraft` or `previews/` b
   - `links.py`: click routing.
 - The TUI is drawn on an 8×16 cell grid. Use non-breaking spaces for alignment, because the renderer trims normal spaces.
 - The copied engine has local fixes: relative `m` in SVG paths, `SILENT_LABELS` in `build.py`, and fields without a border in `kit.py`.
-- UI text is Brazilian Portuguese. Sample data is fictitious.
+- UI text in the mockups is Brazilian Portuguese. Sample data is fictitious.
 
 ## Conventions
 

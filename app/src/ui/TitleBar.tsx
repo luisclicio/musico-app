@@ -6,6 +6,7 @@ import { Button as BaseButton, TitleBar as BaseTitleBar } from "nsh/base";
 import { Hint } from "./Hint";
 import { Icon, type IconName } from "./Icon";
 import { duration, transition } from "./motion";
+import { t as tr } from "nsh/i18n";
 
 /** A band of the title bar; `class` gives its background and layout. */
 export function WindowBar(props: { class?: string; children?: JSX.Element }) {
@@ -37,9 +38,9 @@ export function WindowControls() {
   const maximized = () => win.state()?.mode === "maximized";
   return (
     <BaseTitleBar class="flex-row items-center gap-1 pe-2">
-      <WindowButton control="minimize" icon="minus" label="Minimizar" />
-      <WindowButton control="maximize" icon={maximized() ? "copy" : "square"} label={maximized() ? "Restaurar" : "Maximizar"} />
-      <WindowButton control="close" icon="x" label="Fechar" />
+      <WindowButton control="minimize" icon="minus" label={tr("window.minimize")} />
+      <WindowButton control="maximize" icon={maximized() ? "copy" : "square"} label={maximized() ? tr("window.restore") : tr("window.maximize")} />
+      <WindowButton control="close" icon="x" label={tr("window.close")} />
     </BaseTitleBar>
   );
 }

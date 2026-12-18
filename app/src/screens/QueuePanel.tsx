@@ -3,6 +3,7 @@ import { List, signal, Text, View } from "nsh";
 import { Button, Cover, DragChip, Icon, IconButton, ListRow, Menu, MenuItem, MenuSeparator, SectionTitle } from "../ui";
 import type { Store } from "../store";
 import { count, total } from "./format";
+import { t as tr } from "nsh/i18n";
 
 export function QueuePanel(props: { store: Store }) {
   const store = props.store;
@@ -13,19 +14,19 @@ export function QueuePanel(props: { store: Store }) {
     return `${count(all.length)} · ${total(all.reduce((sum, t) => sum + t.duration, 0))}`;
   };
   return (
-    <View role="region" accessibilityLabel="Fila" class="w-80 border-s border-sidebar-border bg-sidebar">
+    <View role="region" accessibilityLabel={tr("common.queue")} class="w-80 border-s border-sidebar-border bg-sidebar">
       <View class="flex-row items-center gap-2 border-b border-sidebar-border px-4 py-3">
         <View class="min-w-0 flex-1 gap-0.5">
-          <Text role="header" class="text-base font-semibold text-foreground">Fila</Text>
+          <Text role="header" class="text-base font-semibold text-foreground">{tr("common.queue")}</Text>
           <Text class="text-xs text-muted-foreground">{summary()}</Text>
         </View>
-        <IconButton icon="x" label="Fechar a fila" onPress={() => store.queueOpen.set(false)} />
+        <IconButton icon="x" label={tr("common.closeQueue")} onPress={() => store.queueOpen.set(false)} />
       </View>
 
       <View class="min-h-0 flex-1 gap-1 p-2">
         {store.current() ? (
           <View class="gap-1">
-            <SectionTitle label="Tocando agora" />
+            <SectionTitle label={tr("common.nowPlaying")} />
             <ListRow
               title={store.current()!.title}
               subtitle={store.current()!.artist}
@@ -38,12 +39,12 @@ export function QueuePanel(props: { store: Store }) {
 
         <View class="flex-row items-center pe-1">
           <View class="flex-1">
-            <SectionTitle label="A seguir" />
+            <SectionTitle label={tr("common.upNext")} />
           </View>
-          {next().length ? <Button label="Limpar" variant="ghost" size="sm" onPress={() => store.clearUpcoming()} /> : null}
+          {next().length ? <Button label={tr("queue.clear")} variant="ghost" size="sm" onPress={() => store.clearUpcoming()} /> : null}
         </View>
         {next().length ? null : (
-          <Text class="px-3 py-2 text-sm text-muted-foreground">Nada depois desta faixa.</Text>
+          <Text class="px-3 py-2 text-sm text-muted-foreground">{tr("common.nothingNext")}</Text>
         )}
         <View class="min-h-0 flex-1">
           <UpcomingList store={store} />
@@ -102,14 +103,14 @@ function UpcomingList(props: { store: Store }) {
           onPress={() => store.playUpcoming(index())}
           trailing={
             <View class="flex-row items-center">
-              <Menu trigger={<IconButton icon="ellipsis" label={`Mover ${track().title}`} size="sm" />}>
-                <MenuItem label="Tocar agora" icon="play" onSelect={() => store.playUpcoming(index())} />
+              <Menu trigger={<IconButton icon="ellipsis" label={tr("queue.move", { title: track().title })} size="sm" />}>
+                <MenuItem label={tr("queue.playNow")} icon="play" onSelect={() => store.playUpcoming(index())} />
                 <MenuSeparator />
-                <MenuItem label="Mover para o início" icon="list-start" disabled={index() === 0} onSelect={() => store.moveUpcoming(index(), 0)} />
-                <MenuItem label="Mover para cima" icon="chevron-up" disabled={index() === 0} onSelect={() => store.moveUpcoming(index(), index() - 1)} />
-                <MenuItem label="Mover para baixo" icon="chevron-down" disabled={index() === next().length - 1} onSelect={() => store.moveUpcoming(index(), index() + 1)} />
+                <MenuItem label={tr("queue.toTop")} icon="list-start" disabled={index() === 0} onSelect={() => store.moveUpcoming(index(), 0)} />
+                <MenuItem label={tr("queue.up")} icon="chevron-up" disabled={index() === 0} onSelect={() => store.moveUpcoming(index(), index() - 1)} />
+                <MenuItem label={tr("queue.down")} icon="chevron-down" disabled={index() === next().length - 1} onSelect={() => store.moveUpcoming(index(), index() + 1)} />
               </Menu>
-              <IconButton icon="x" label={`Tirar ${track().title} da fila`} size="sm" onPress={() => store.removeUpcoming(index())} />
+              <IconButton icon="x" label={tr("queue.remove", { title: track().title })} size="sm" onPress={() => store.removeUpcoming(index())} />
             </View>
           }
         />

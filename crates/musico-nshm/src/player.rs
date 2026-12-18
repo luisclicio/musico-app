@@ -330,7 +330,7 @@ impl Player {
                     }
                 }),
                 Message::Lost => this.with_mut(|p| {
-                    let state = PlayerState { error: "O musicod parou.".into(), ..PlayerState::default() };
+                    let state = PlayerState { error: "musicod stopped".into() /* the app translates it (format.ts errorText) */, ..PlayerState::default() };
                     p.last = state.clone();
                     for listener in &p.listeners {
                         listener.post(state.clone());

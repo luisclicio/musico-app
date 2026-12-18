@@ -2,6 +2,7 @@
 import { reduceMotion, Text, View, type JSX } from "nsh";
 import { Dialog as BaseDialog } from "nsh/base";
 import { Button } from "./Button";
+import { t as tr } from "nsh/i18n";
 
 /**
  * A focused decision or a short form. `confirm` is the default commitment
@@ -43,7 +44,7 @@ export function Dialog(props: {
       {props.children}
       {props.confirm ? (
         <View class="flex-row justify-end gap-2">
-          <Button label="Cancelar" variant="secondary" onPress={props.onClose} />
+          <Button label={tr("common.cancel")} variant="secondary" onPress={props.onClose} />
           <Button
             label={props.confirm}
             variant={props.danger ? "danger" : "primary"}
@@ -55,7 +56,7 @@ export function Dialog(props: {
         <View class="flex-row items-center gap-2">
           {props.actions}
           <View class="flex-1" />
-          <Button label="Fechar" variant="primary" onPress={props.onClose} />
+          <Button label={tr("common.close")} variant="primary" onPress={props.onClose} />
         </View>
       )}
     </BaseDialog>

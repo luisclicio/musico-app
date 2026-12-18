@@ -16,10 +16,10 @@ const pointer = platform.desktop;
 export const popupSurface = "min-w-48 rounded-(--radius) border border-border bg-popover p-1 shadow-lg";
 
 /** A popup grows out of its trigger, slid a little toward it, and leaves faster. */
-const popIn = { opacity: 0, transform: [{ scale: scale.enter }, { translateY: -distance.small }] };
-const popTiming = { transitionProperty: "opacity, transform", transitionDuration: duration.base, transitionTimingFunction: easing.enter };
+export const popIn = { opacity: 0, transform: [{ scale: scale.enter }, { translateY: -distance.small }] };
+export const popTiming = { transitionProperty: "opacity, transform", transitionDuration: duration.base, transitionTimingFunction: easing.enter };
 
-const itemClass = `flex-row items-center gap-2 rounded-(--radius-sm) px-2 ${
+export const itemClass = `flex-row items-center gap-2 rounded-(--radius-sm) px-2 ${
   pointer ? "min-h-7" : "min-h-12"
 } hover:bg-accent focus:bg-accent active:bg-muted disabled:opacity-50`;
 

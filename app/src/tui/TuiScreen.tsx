@@ -12,6 +12,7 @@ import { dialog, Dialogs } from "../screens/dialogs";
 import { clock, count } from "../screens/format";
 import { Settings } from "../screens/Settings";
 import { Rows, tone } from "./Rows";
+import { t as tr } from "nsh/i18n";
 
 type Pane = "side" | "main" | "queue";
 
@@ -52,14 +53,14 @@ export function TuiScreen(props: { store: Store }) {
     const first = store.folders()[0];
     const lists = store.playlists().filter((p) => !p.favorites);
     return [
-      { label: "Biblioteca", heading: true },
-      { label: "Todas as faixas", right: String(store.allCount()), section: { kind: "all" } },
-      { label: "Pastas", section: first ? { kind: "folder", path: first.path } : { kind: "settings" } },
-      { label: "Favoritas", right: String(favorites()?.tracks ?? 0), section: { kind: "favorites" } },
-      ...(lists.length ? [{ label: "", heading: true }, { label: "Playlists", heading: true }] : []),
+      { label: tr("sections.library"), heading: true },
+      { label: tr("sections.all"), right: String(store.allCount()), section: { kind: "all" } },
+      { label: tr("sections.folders"), section: first ? { kind: "folder", path: first.path } : { kind: "settings" } },
+      { label: tr("sections.favorites"), right: String(favorites()?.tracks ?? 0), section: { kind: "favorites" } },
+      ...(lists.length ? [{ label: "", heading: true }, { label: tr("sections.playlists"), heading: true }] : []),
       ...lists.map((p) => ({ label: p.name, right: String(p.tracks), section: { kind: "playlist", id: p.id } as Section })),
       { label: "", heading: true },
-      { label: "Configurações", section: { kind: "settings" } },
+      { label: tr("sections.settings"), section: { kind: "settings" } },
     ];
   });
 
@@ -88,12 +89,12 @@ export function TuiScreen(props: { store: Store }) {
 
   const title = () => {
     const s = store.section();
-    if (store.query().trim()) return `Busca "${store.query().trim()}"`;
-    if (s.kind === "all") return "Todas as faixas";
-    if (s.kind === "favorites") return "Favoritas";
-    if (s.kind === "settings") return "Configurações";
+    if (store.query().trim()) return tr("tui.searchFor", { query: store.query().trim() });
+    if (s.kind === "all") return tr("sections.all");
+    if (s.kind === "favorites") return tr("sections.favorites");
+    if (s.kind === "settings") return tr("sections.settings");
     if (s.kind === "folder") return tilde(s.path);
-    return store.playlists().find((p) => p.id === s.id)?.name ?? "Playlist";
+    return store.playlists().find((p) => p.id === s.id)?.name ?? tr("sections.playlist");
   };
 
   /** The track the keys act on: the selected row's, else the one playing. */
@@ -172,10 +173,10 @@ export function TuiScreen(props: { store: Store }) {
   };
   const addTo = (t: LibraryTrack) =>
     pick.set({
-      title: `Adicionar "${t.title}" a`,
+      title: tr("tui.addTo", { title: t.title }),
       choices: [
-        ...store.playlists().map((p) => ({ label: p.favorites ? "Favoritas" : p.name, run: () => void store.addToPlaylist(p.id, [t.id]) })),
-        { label: "+ Nova playlist…", run: () => dialog.set({ kind: "new-playlist", tracks: [t.id] }) },
+        ...store.playlists().map((p) => ({ label: p.favorites ? tr("sections.favorites") : p.name, run: () => void store.addToPlaylist(p.id, [t.id]) })),
+        { label: tr("tui.newPlaylist"), run: () => dialog.set({ kind: "new-playlist", tracks: [t.id] }) },
       ],
     });
   const playlistMenu = () => {
@@ -186,9 +187,9 @@ export function TuiScreen(props: { store: Store }) {
     pick.set({
       title: p.name,
       choices: [
-        { label: "Tocar", run: () => tracks().length && store.play(tracks(), 0) },
-        { label: "Renomear…", run: () => dialog.set({ kind: "rename-playlist", id: p.id, name: p.name }) },
-        { label: "Excluir playlist…", run: () => dialog.set({ kind: "delete-playlist", id: p.id, name: p.name }) },
+        { label: tr("common.play"), run: () => tracks().length && store.play(tracks(), 0) },
+        { label: tr("common.rename"), run: () => dialog.set({ kind: "rename-playlist", id: p.id, name: p.name }) },
+        { label: tr("common.deletePlaylist"), run: () => dialog.set({ kind: "delete-playlist", id: p.id, name: p.name }) },
       ],
     });
   };
@@ -294,9 +295,9 @@ export function TuiScreen(props: { store: Store }) {
       ) : (
         <View class="min-h-0 flex-1 flex-row">
           {!shows("side") ? null : (
-          <Frame title={narrow() ? "Seções" : ""} active={pane() === "side"} class={narrow() ? "min-w-0 flex-1" : "w-56"}>
+          <Frame title={narrow() ? tr("tui.sections") : ""} active={pane() === "side"} class={narrow() ? "min-w-0 flex-1" : "w-56"}>
             <Rows
-              label="Biblioteca"
+              label={tr("sections.library")}
               items={side()}
               selected={sideAt()}
               active={pane() === "side"}
@@ -340,12 +341,12 @@ export function TuiScreen(props: { store: Store }) {
           </Frame>
           )}
           {store.queueOpen() && shows("queue") ? (
-            <Frame title={`Fila · ${store.upcoming().length}`} active={pane() === "queue"} class={narrow() ? "min-w-0 flex-1" : "w-72"}>
+            <Frame title={tr("tui.queueTitle", { n: store.upcoming().length })} active={pane() === "queue"} class={narrow() ? "min-w-0 flex-1" : "w-72"}>
               {store.current() ? (
                 <Text class="font-bold text-primary" style={{ numberOfLines: 1 }}>{`▸ ${store.current()!.title}`}</Text>
               ) : null}
               <Rows
-                label="A seguir"
+                label={tr("common.upNext")}
                 items={store.upcoming()}
                 selected={queueAt()}
                 active={pane() === "queue"}
@@ -371,7 +372,7 @@ export function TuiScreen(props: { store: Store }) {
       )}
       <Status store={store} />
       {store.view() === "now-playing" && store.current() ? null : <Bar store={store} />}
-      <Footer keys={store.view() === "now-playing" ? PLAYING_KEYS : inSettings() ? SETTINGS_KEYS : pane() === "queue" ? QUEUE_KEYS : narrow() ? NARROW_KEYS : LIBRARY_KEYS} />
+      <Footer keys={store.view() === "now-playing" ? PLAYING_KEYS() : inSettings() ? SETTINGS_KEYS() : pane() === "queue" ? QUEUE_KEYS() : narrow() ? NARROW_KEYS() : LIBRARY_KEYS()} />
       {free() && store.view() !== "now-playing" ? inSettings() ? <LibraryKeys settings /> : <LibraryKeys /> : null}
       {help() ? <Help onClose={() => help.set(false)} /> : null}
       {pick() ? <Pick title={pick()!.title} choices={pick()!.choices} onClose={() => pick.set(null)} /> : null}
@@ -408,19 +409,19 @@ function Tabs(props: { store: Store; side: SideEntry[]; searchRef: (r: InputRef)
     <View class="flex-row items-center">
       <Text class="bg-primary px-1 font-bold text-primary-foreground">{" musico "}</Text>
       <Text>{"  "}</Text>
-      {tab(1, "Faixas", s() === "all")}
-      {tab(2, "Pastas", s() === "folder")}
-      {tab(3, "Favoritas", s() === "favorites")}
-      {tab(4, "Playlists", s() === "playlist")}
+      {tab(1, tr("tui.tracks"), s() === "all")}
+      {tab(2, tr("sections.folders"), s() === "folder")}
+      {tab(3, tr("sections.favorites"), s() === "favorites")}
+      {tab(4, tr("sections.playlists"), s() === "playlist")}
       <View class="flex-1" />
       <Text class="text-muted-foreground">{"/ "}</Text>
       <Input
         ref={props.searchRef}
         class="w-[200px] text-foreground"
         value={store.query()}
-        placeholder="buscar"
+        placeholder={tr("tui.search")}
         focusable={false}
-        accessibilityLabel="Buscar"
+        accessibilityLabel={tr("tui.searchLabel")}
         onChange={(e: { value: string }) => {
           store.query.set(e.value);
           if (store.section().kind !== "all") store.open({ kind: "all" });
@@ -438,15 +439,15 @@ function MainList(props: { store: Store; items: MainItem[]; selected: number; ac
     <>
       <View class="flex-row">
         <Text class="text-muted-foreground">{"     #  "}</Text>
-        <Text class="min-w-0 flex-1 text-muted-foreground">Título</Text>
-        {wide() ? <Text class="w-[208px] text-muted-foreground">Pasta</Text> : null}
-        <Text class="text-muted-foreground">{"   Dur."}</Text>
+        <Text class="min-w-0 flex-1 text-muted-foreground">{tr("tui.title")}</Text>
+        {wide() ? <Text class="w-[208px] text-muted-foreground">{tr("tui.folder")}</Text> : null}
+        <Text class="text-muted-foreground">{`   ${tr("tui.length")}`}</Text>
       </View>
       {props.items.length ? null : (
-        <Text class="text-muted-foreground">{store.query().trim() ? "Nada encontrado." : "Nenhuma faixa aqui."}</Text>
+        <Text class="text-muted-foreground">{store.query().trim() ? tr("tui.notFound") : tr("tui.noTracks")}</Text>
       )}
       <Rows
-        label="Faixas"
+        label={tr("tui.tracks")}
         items={props.items}
         selected={props.selected}
         active={props.active}
@@ -523,58 +524,59 @@ function Bar(props: { store: Store }) {
             <Text class="text-primary">{t()!.favorite ? "  ♥" : ""}</Text>
           </>
         ) : (
-          <Text class="text-muted-foreground">Nada tocando · espaço toca a lista</Text>
+          <Text class="text-muted-foreground">{tr("tui.nothingPlaying")}</Text>
         )}
       </View>
       <View class="flex-row">
         <Progress store={store} width={width()} />
         <Text class={st().shuffle ? "text-primary" : "text-muted-foreground"}>{st().shuffle ? "  ⤨" : "   "}</Text>
         <Text class={st().repeat !== "off" ? "text-primary" : "text-muted-foreground"}>{` ${repeat().padEnd(2)}`}</Text>
-        <Text class="text-muted-foreground">{store.muted() ? "  sem som" : `  vol ${Math.round(store.level() * 100)}%`}</Text>
+        <Text class="text-muted-foreground">{`  ${store.muted() ? tr("tui.muted") : tr("tui.volume", { n: Math.round(store.level() * 100) })}`}</Text>
       </View>
     </View>
   );
 }
 
-const LIBRARY_KEYS: [string, string][] = [
-  ["espaço", "tocar"],
-  ["n", "próxima"],
-  ["p", "anterior"],
-  ["f", "favoritar"],
-  ["a", "adicionar"],
-  ["q", "fila"],
-  ["?", "ajuda"],
-  ["Q", "sair"],
+// The footers' keys, a function each so they follow the language shown.
+const LIBRARY_KEYS = (): [string, string][] => [
+  [tr("keys.space"), tr("keys.play")],
+  ["n", tr("keys.next")],
+  ["p", tr("keys.previous")],
+  ["f", tr("keys.favorite")],
+  ["a", tr("keys.add")],
+  ["q", tr("keys.queue")],
+  ["?", tr("keys.help")],
+  ["Q", tr("keys.quit")],
 ];
-const PLAYING_KEYS: [string, string][] = [
-  ["espaço", "pausar"],
-  ["n p", "faixa"],
+const PLAYING_KEYS = (): [string, string][] => [
+  [tr("keys.space"), tr("keys.pause")],
+  ["n p", tr("keys.track")],
   ["← →", "5 s"],
-  ["+ -", "volume"],
-  ["s r", "modos"],
-  ["esc", "voltar"],
+  ["+ -", tr("keys.volume")],
+  ["s r", tr("keys.modes")],
+  ["esc", tr("keys.back")],
 ];
 
-const NARROW_KEYS: [string, string][] = [
-  ["espaço", "tocar"],
-  ["tab", "seções"],
-  ["q", "fila"],
-  ["/", "buscar"],
-  ["?", "ajuda"],
+const NARROW_KEYS = (): [string, string][] => [
+  [tr("keys.space"), tr("keys.play")],
+  ["tab", tr("keys.sections")],
+  ["q", tr("keys.queue")],
+  ["/", tr("keys.search")],
+  ["?", tr("keys.help")],
 ];
-const QUEUE_KEYS: [string, string][] = [
-  ["enter", "tocar"],
-  ["x", "tirar"],
-  ["K J", "mover"],
-  ["C", "limpar"],
-  ["q", "fechar"],
+const QUEUE_KEYS = (): [string, string][] => [
+  ["enter", tr("keys.play")],
+  ["x", tr("keys.remove")],
+  ["K J", tr("keys.move")],
+  ["C", tr("keys.clear")],
+  ["q", tr("keys.close")],
 ];
-const SETTINGS_KEYS: [string, string][] = [
-  ["tab", "próximo controle"],
-  ["enter", "ativar"],
-  ["o", "adicionar pasta"],
-  ["esc", "voltar"],
-  ["?", "ajuda"],
+const SETTINGS_KEYS = (): [string, string][] => [
+  ["tab", tr("keys.nextControl")],
+  ["enter", tr("keys.activate")],
+  ["o", tr("keys.addFolder")],
+  ["esc", tr("keys.back")],
+  ["?", tr("keys.help")],
 ];
 
 /** One line over the player while something needs saying: a scan's progress or what went wrong. */
@@ -591,7 +593,7 @@ function Status(props: { store: Store }) {
         <Text class="px-1 text-destructive" style={{ numberOfLines: 1 }}>{`! ${props.store.notice()}`}</Text>
       ) : scan().scanning ? (
         <Text class="px-1 text-primary" style={{ numberOfLines: 1 }} testID="scan">
-          {`⟳ varrendo  ${bar()}  ${scan().done}/${scan().total}`}
+          {`⟳ ${tr("tui.scanning")}  ${bar()}  ${scan().done}/${scan().total}`}
         </Text>
       ) : null}
     </>
@@ -602,11 +604,11 @@ function Status(props: { store: Store }) {
 function FirstRun() {
   return (
     <View class="gap-1 px-1 pt-1">
-      <Text class="font-bold text-foreground">Nenhuma pasta incluída</Text>
-      <Text class="text-muted-foreground">Inclua uma pasta de músicas: ela e as subpastas são varridas e acompanhadas.</Text>
+      <Text class="font-bold text-foreground">{tr("tui.firstTitle")}</Text>
+      <Text class="text-muted-foreground">{tr("tui.firstBody")}</Text>
       <Text>
         <Text class="bg-muted font-bold text-foreground"> o </Text>
-        <Text class="text-muted-foreground"> adicionar pasta</Text>
+        <Text class="text-muted-foreground">{` ${tr("keys.addFolder")}`}</Text>
       </Text>
     </View>
   );
@@ -625,27 +627,27 @@ function Footer(props: { keys: [string, string][] }) {
   );
 }
 
-const HELP: [string, string][] = [
-  ["espaço", "tocar / pausar (sem nada tocando, toca a lista)"],
-  ["n  p", "próxima / anterior"],
-  ["←  →", "voltar / avançar 5 s"],
-  ["+  -  0", "volume / sem som"],
-  ["s  r", "aleatório / repetir"],
-  ["f", "favoritar a faixa"],
-  ["a", "adicionar à playlist"],
-  ["i", "detalhes da faixa"],
-  ["x", "tirar da playlist ou da fila"],
-  ["K  J  C", "mover na fila / limpar a fila"],
-  ["enter", "tocar a faixa selecionada"],
-  ["↑ ↓  j k", "mover a seleção"],
-  ["tab", "trocar de painel"],
-  ["1 2 3 4", "faixas, pastas, favoritas, playlists"],
-  [",  o", "configurações / adicionar pasta"],
-  ["/", "buscar"],
-  ["q", "mostrar a fila"],
-  ["t", "tocando agora"],
-  ["m  N", "menu da playlist / nova playlist"],
-  ["Q", "sair"],
+const HELP = (): [string, string][] => [
+  [tr("keys.space"), tr("help.toggle")],
+  ["n  p", tr("help.skip")],
+  ["←  →", tr("help.seek")],
+  ["+  -  0", tr("help.volume")],
+  ["s  r", tr("help.modes")],
+  ["f", tr("help.favorite")],
+  ["a", tr("help.add")],
+  ["i", tr("help.details")],
+  ["x", tr("help.remove")],
+  ["K  J  C", tr("help.queue")],
+  ["enter", tr("help.enter")],
+  ["↑ ↓  j k", tr("help.select")],
+  ["tab", tr("help.tab")],
+  ["1 2 3 4", tr("help.sections")],
+  [",  o", tr("help.settings")],
+  ["/", tr("help.search")],
+  ["q", tr("help.showQueue")],
+  ["t", tr("help.nowPlaying")],
+  ["m  N", tr("help.playlist")],
+  ["Q", tr("help.quit")],
 ];
 
 /** A box over the screen, closed by Escape; it takes the keys while open. */
@@ -664,15 +666,15 @@ function Popup(props: { title: string; width: number; onClose: () => void; child
 function Help(props: { onClose: () => void }) {
   keymap.bind("shift+/", props.onClose);
   return (
-    <Popup title="Atalhos" width={64} onClose={props.onClose}>
-      {HELP.map(([k, d]) => (
+    <Popup title={tr("tui.shortcuts")} width={64} onClose={props.onClose}>
+      {HELP().map(([k, d]) => (
         <View class="flex-row">
           <Text class="w-[96px] font-bold text-primary">{k}</Text>
           <Text class="text-foreground">{d}</Text>
         </View>
       ))}
       <Text class="text-muted-foreground">{" "}</Text>
-      <Text class="text-muted-foreground">esc fechar</Text>
+      <Text class="text-muted-foreground">{tr("tui.escClose")}</Text>
     </Popup>
   );
 }
@@ -701,7 +703,7 @@ function Pick(props: { title: string; choices: Choice[]; onClose: () => void }) 
         </View>
       ))}
       <Text class="text-muted-foreground">{" "}</Text>
-      <Text class="text-muted-foreground">enter escolher · esc cancelar</Text>
+      <Text class="text-muted-foreground">{tr("tui.pickHint")}</Text>
     </Popup>
   );
 }
@@ -759,14 +761,14 @@ function NowPlayingTui(props: { store: Store }) {
         <Progress store={store} width={Math.max(10, columns() - (wide() ? 68 : 16))} />
         <Text>{" "}</Text>
         <Text class="text-muted-foreground">
-          {`${st().shuffle ? "⤨ aleatório: sim" : "⤨ aleatório: não"}   ↻ repetir: ${
-            st().repeat === "one" ? "esta faixa" : st().repeat === "all" ? "todas" : "não"
-          }   ${store.muted() ? "sem som" : `vol ${Math.round(store.level() * 100)}%`}`}
+          {`⤨ ${tr("tui.shuffle")}: ${st().shuffle ? tr("tui.yes") : tr("tui.no")}   ↻ ${tr("tui.repeat")}: ${
+            st().repeat === "one" ? tr("tui.repeatOne") : st().repeat === "all" ? tr("tui.repeatAll") : tr("tui.no")
+          }   ${store.muted() ? tr("tui.muted") : tr("tui.volume", { n: Math.round(store.level() * 100) })}`}
         </Text>
         <Text>{" "}</Text>
-        <Text class="text-muted-foreground">A seguir</Text>
+        <Text class="text-muted-foreground">{tr("common.upNext")}</Text>
         <Rows
-          label="A seguir"
+          label={tr("common.upNext")}
           items={store.upcoming()}
           selected={at()}
           active
