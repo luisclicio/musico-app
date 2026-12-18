@@ -6,7 +6,9 @@ pub mod audio;
 pub mod backend;
 pub mod engine;
 pub mod library;
+#[cfg(target_os = "linux")]
+pub mod mpris;
 pub mod playback;
 
-pub use engine::Engine;
+pub use engine::{Engine, Remote};
 pub use playback::{Command, Repeat, State, Status, Track};

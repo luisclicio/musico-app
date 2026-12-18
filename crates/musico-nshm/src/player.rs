@@ -1,9 +1,13 @@
 //! `Player`: the engine on a thread of its own, its states forwarded to TSX.
 
-use std::time::Duration;
+use std::{
+    sync::{Arc, OnceLock},
+    time::Duration,
+};
 
 use musico_core::{
     Command, Engine, Repeat, State, Status, Track, audio,
+    mpris::Mpris,
     backend::{AnyBackend, Clock},
 };
 use nsh_core::prelude::*;
@@ -108,19 +112,29 @@ pub struct Player {
 impl Player {
     /// A player on the sound card, with an empty queue.
     pub fn new() -> Self {
-        Self::with(Vec::new(), || AnyBackend::Output(audio::Output::default()))
+        Self::with(Vec::new(), || AnyBackend::Output(audio::Output::default()), true)
     }
 
     /// A silent player with a sample queue, for tests and demos.
     pub fn demo() -> Player {
-        Self::with(sample_queue(), || AnyBackend::Clock(Clock::default()))
+        Self::with(sample_queue(), || AnyBackend::Clock(Clock::default()), false)
     }
 
-    fn with(queue: Vec<Track>, backend: impl FnOnce() -> AnyBackend + Send + 'static) -> Self {
+    /// `mpris`: publish the player on the session bus (the real one, not the demo).
+    fn with(queue: Vec<Track>, backend: impl FnOnce() -> AnyBackend + Send + 'static, mpris: bool) -> Self {
         let (tx, rx) = unbounded_channel();
+        // MPRIS needs the engine's remote, so it comes after; the sink finds it here.
+        let bus: Arc<OnceLock<Mpris>> = Arc::default();
+        let sink_bus = bus.clone();
         let engine = Engine::spawn(queue, Duration::from_millis(250), backend, move |s| {
             let _ = tx.send(s.clone());
+            if let Some(m) = sink_bus.get() {
+                m.update(s);
+            }
         });
+        if mpris {
+            let _ = bus.set(Mpris::spawn(engine.remote()));
+        }
         Player { engine, states: Some(rx), listeners: Vec::new(), last: PlayerState::default(), upcoming: Vec::new() }
     }
 

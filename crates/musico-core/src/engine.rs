@@ -62,6 +62,11 @@ impl Engine {
         Self { messages, thread: Some(thread) }
     }
 
+    /// A handle that sends commands from another thread (MPRIS).
+    pub fn remote(&self) -> Remote {
+        Remote { messages: self.messages.clone() }
+    }
+
     pub fn send(&self, command: Command) {
         let _ = self.messages.send(Message::Command(command));
     }
@@ -69,6 +74,19 @@ impl Engine {
     /// From 0 (silent) to 1.
     pub fn set_volume(&self, volume: f32) {
         let _ = self.messages.send(Message::Volume(volume.clamp(0.0, 1.0)));
+    }
+}
+
+/// Sends commands to an engine from another thread; it outlives nothing:
+/// once the engine stops, its commands go nowhere.
+#[derive(Clone)]
+pub struct Remote {
+    messages: Sender<Message>,
+}
+
+impl Remote {
+    pub fn send(&self, command: Command) {
+        let _ = self.messages.send(Message::Command(command));
     }
 }
 
