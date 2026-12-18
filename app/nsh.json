@@ -7,5 +7,6 @@
     "musico-nshm": {
       "path": "../crates/musico-nshm"
     }
-  }
+  },
+  "theme": "./theme.json"
 }
