@@ -160,8 +160,8 @@ test("the selection follows the track that plays", async () => {
   expect(screen.some((l) => l.includes("1  Avenida Sul"))).toBe(false);
 });
 
-test("the terminal follows the language too", async () => {
-  const app = await open("./src/Demo.tsx", { ...big, locale: "en-US" });
+test("the terminal shows the language picked", async () => {
+  const app = await open("./src/Demo.tsx", { ...big, storage: { "musico.language": "en" } });
   if (!(await terminal(app))) return;
   await app.waitFor("text:Maré Alta · Lívia Torres");
   const screen = (await lines(app)).join("\n");

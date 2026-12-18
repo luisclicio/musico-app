@@ -251,6 +251,19 @@ impl Player {
         self.shared
     }
 
+    /// The language the environment asks for (`LC_ALL`, `LC_MESSAGES`, then
+    /// `LANG`) as a BCP 47 tag (`pt_BR.UTF-8` is `pt-BR`); empty when none
+    /// is set or it is `C`/`POSIX`. The terminal host does not read it, so
+    /// the app does.
+    pub fn system_locale() -> String {
+        ["LC_ALL", "LC_MESSAGES", "LANG"]
+            .iter()
+            .filter_map(|k| std::env::var(k).ok())
+            .find(|v| !v.is_empty())
+            .map(|v| posix_to_bcp47(&v))
+            .unwrap_or_default()
+    }
+
     /// The user's music folder (XDG `MUSIC`, else `~/Music`).
     pub fn music_folder() -> String {
         dirs::audio_dir()
@@ -389,5 +402,28 @@ impl Player {
     /// Leaves nothing to play after the current track.
     pub fn clear_upcoming(&self) {
         self.link.send(Command::ClearUpcoming);
+    }
+}
+
+/// `pt_BR.UTF-8@euro` as `pt-BR`; `C` and `POSIX` as nothing.
+fn posix_to_bcp47(value: &str) -> String {
+    let base = value.split(['.', '@']).next().unwrap_or("");
+    if base.is_empty() || base == "C" || base == "POSIX" {
+        return String::new();
+    }
+    base.replace('_', "-")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::posix_to_bcp47;
+
+    #[test]
+    fn posix_locales_become_tags() {
+        assert_eq!(posix_to_bcp47("pt_BR.UTF-8"), "pt-BR");
+        assert_eq!(posix_to_bcp47("en_US.UTF-8@euro"), "en-US");
+        assert_eq!(posix_to_bcp47("de"), "de");
+        assert_eq!(posix_to_bcp47("C.UTF-8"), "");
+        assert_eq!(posix_to_bcp47("POSIX"), "");
     }
 }
