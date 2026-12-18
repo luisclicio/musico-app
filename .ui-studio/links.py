@@ -47,9 +47,10 @@ RULES = [
     ('first-run', 'button', 'Adicionar pasta', 'scanning'),
     ('track-menu', 'menu', 'Adicionar à playlist', 'track-add-playlist'),
     ('track-add-playlist', 'menu', 'Nova playlist…', 'playlist-new'),
+    ('track-menu', 'menu', 'Detalhes…', 'track-details'),
     ('track-*', 'menu', '*', 'all-tracks'),
     ('playlist*', 'icon', 'ellipsis-vertical', 'playlist-menu'),
-    ('playlist-menu', 'menu', 'Renomear', 'playlist-rename'),
+    ('playlist-menu', 'menu', 'Renomear…', 'playlist-rename'),
     ('playlist-menu', 'menu', 'Excluir playlist', 'playlist-delete'),
     ('playlist-menu', 'menu', '*', 'playlist'),
     ('settings', 'icon', 'trash-2', 'folder-remove'),
@@ -60,5 +61,6 @@ RULES = [
 SILENT = ('row', 'menu', 'seg')
 # Controls that change state in place (play, favourite, remove...).
 SILENT_LABELS = ('heart', 'shuffle', 'skip-back', 'skip-forward', 'tocar', 'repeat', 'repeat-1', 'Tocar', 'Aleatório', 'x',
-                 'Limpar', 'Varrer agora', 'Adicionar pasta', 'search')
+                 'Limpar', 'Varrer agora', 'Adicionar pasta', 'search', 'minus', 'square',
+                 'Mostrar na pasta', 'Copiar caminho', 'grip-vertical')
 QUIET_FRAMES = ('foundations', 'light-foundations', 'folder-remove')

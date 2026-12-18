@@ -91,6 +91,7 @@ def now_playing():
     T(top, 'Tocando de Todas as faixas', 13, 'r', C['dim'])
     Grow(top)
     reg(IconButton(top, 'list-ordered', 'subtle', 36, C['text']), 'icon', 'fila')
+    WindowControls(top, bar=False)
     main = F(root, 'main', row=True, fw=True, fh=True, pad=[24, 96, 48, 96], gap=72, cross='center')
     left = F(main, 'art', col=True, w=520, gap=28)
     Cover(left, ACC, 520, 16)
@@ -110,7 +111,8 @@ def now_playing():
     reg(IconButton(ctl, 'repeat-1', 'subtle', 40, ACC), 'icon', 'repetir')
     q = F(main, 'next', col=True, fw=True, fh=True, gap=4, pad=[40, 0, 0, 0])
     T(F(q, 'h', row=True, fw=True, pad=[0, 12, 12, 12]), 'A seguir', 17, 's', C['ink'])
-    for i in [1, 2, 3, 4, 5, 6, 7]:
+    # The whole queue, in a list that scrolls.
+    for i in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]:
         tr = TRACKS[i]
         r = F(q, 'Row ' + tr[0], row=True, fw=True, h=56, pad=[0, 12, 0, 12], gap=12, r=8, cross='center')
         Cover(r, tr[5], 40, 6)
@@ -123,7 +125,7 @@ def now_playing():
 
 def settings():
     c = Screen('Configurações', 'settings', 'Configurações')
-    Header(c, 'Configurações')
+    Header(c, 'Configurações', search=False)
     cols = F(c, 'Body', row=True, fw=True, pad=[0, 32, 32, 32], gap=32)
     left = F(cols, 'left', col=True, fw=True, gap=28)
     right = F(cols, 'right', col=True, fw=True, gap=28)
@@ -150,17 +152,50 @@ def settings():
     ft = F(card, 'actions', row=True, fw=True, pad=[10, 12, 10, 12], gap=8)
     Button(ft, 'Adicionar pasta', 'default', 'folder-plus'); Button(ft, 'Varrer agora', 'subtle', 'refresh-cw')
 
-    card = section('Reprodução')
-    line(card, 'Sem pausa entre faixas', 'Emenda uma faixa na outra, sem silêncio.', lambda r: Switch(r, True))
-    line(card, 'Notificação ao trocar de faixa', None, lambda r: Switch(r, True), last=True)
-
-    card = section('Segundo plano')
-    line(card, 'Fechar a janela deixa a música tocando', 'O Musico continua no ícone da bandeja.', lambda r: Switch(r, True))
-    line(card, 'Usar o serviço musicod', 'O TUI e a janela controlam o mesmo player. Desligado, cada um toca no próprio processo.', lambda r: Switch(r, True), last=True)
+    card = section('Listas')
+    line(card, 'Não mostrar músicas repetidas', 'Mesmo título, artista e duração aparecem uma vez só, a cópia com capa. Playlists e favoritas mostram tudo.',
+         lambda r: Switch(r, False), last=True)
 
     card = section('Aparência')
-    line(card, 'Tema', None, lambda r: Segmented(r, ['Sistema', 'Escuro', 'Claro'], 0))
+    line(card, 'Tema', None, lambda r: IconSegmented(r, [('monitor', 'Igual ao sistema'), ('moon', 'Escuro'), ('sun', 'Claro')], 0))
     line(card, 'Cor de destaque da capa', 'Os controles assumem a cor da capa que está tocando.', lambda r: Switch(r, True), last=True)
+
+    card = section('Janela')
+    line(card, 'Usar barra de título própria', 'Desligado, a janela usa a barra de título do sistema.', lambda r: Switch(r, True), last=True)
+
+    # Planned with the tray and the musicod service (not in the app yet).
+    card = section('Segundo plano')
+    line(card, 'Fechar a janela deixa a música tocando', 'O Musico continua no ícone da bandeja.', lambda r: Switch(r, True))
+    line(card, 'Notificação ao trocar de faixa', None, lambda r: Switch(r, True))
+    line(card, 'Usar o serviço musicod', 'O TUI e a janela controlam o mesmo player. Desligado, cada um toca no próprio processo.', lambda r: Switch(r, True), last=True)
+
+
+def IconSegmented(parent, options, active=0):
+    """Segments of icons only; each one's name shows in a tooltip."""
+    sg = F(parent, 'Segmented', row=True, h=32, pad=3, r=8, gap=2, fill=C['sunken'], cross='center')
+    for i, (icon, label) in enumerate(options):
+        on = i == active
+        it = F(sg, 'Option ' + label, row=True, w=36, fh=True, r=6, align='center', cross='center', fill=C['surface'] if on else None)
+        I(it, icon, 16, C['ink'] if on else C['dim'])
+        reg(it, 'seg', label)
+    return sg
+
+
+def details():
+    root = variant(all_tracks, 'Detalhes da faixa', 'track-details')
+    m = Modal(root, 'Detalhes da faixa', w=480, primary='Fechar', secondary='')
+    t = TRACKS[NOW]
+    hd = F(m, 'track', row=True, fw=True, gap=12, cross='center')
+    Cover(hd, ACC, 56, 8)
+    tx = F(hd, 'text', col=True, fw=True, gap=2); T(tx, t[0], 16, 'm', C['ink']); T(tx, t[1], 13, 'r', C['dim'])
+    rows = [('Álbum', 'Litoral'), ('Ano', '2023'), ('Gênero', 'MPB'), ('Duração', t[3]), ('Formato', 'FLAC · 44,1 kHz · 16 bits · Estéreo'),
+            ('Bitrate', '912 kbit/s'), ('Tamanho', '26,8 MB'), ('Pasta', '~/' + t[2]), ('Arquivo', t[0] + '.flac')]
+    lst = F(m, 'fields', col=True, fw=True, gap=0)
+    for k, v in rows:
+        r = F(lst, k, row=True, fw=True, pad=[4, 0, 4, 0], gap=16)
+        T(F(r, 'k', row=True, w=96), k, 13, 'r', C['dim']); T(r, v, 13, 'r', C['ink'], fw=True, maxl=1)
+    act = F(m, 'actions', row=True, fw=True, gap=8)
+    Button(act, 'Mostrar na pasta', 'default', 'folder-open'); Button(act, 'Copiar caminho', 'subtle', 'copy')
 
 
 def tray_menu():
@@ -181,8 +216,8 @@ def track_menu(sub=False):
     menu = variant(all_tracks, 'Todas as faixas — ' + ('adicionar à playlist' if sub else 'menu da faixa'),
                    'track-add-playlist' if sub else 'track-menu', True)
     p = Popover(menu, 1100 - (230 if sub else 0), 420, 250)
-    MenuList(p, [('list-start', 'Tocar a seguir'), ('list-end', 'Adicionar à fila'), ('list-plus', 'Adicionar à playlist', 'chevron-right'),
-                 None, ('heart', 'Tirar das favoritas'), ('folder-search', 'Mostrar na pasta')], w=250)
+    MenuList(p, [('play', 'Tocar'), ('heart', 'Remover das favoritas'), ('list-plus', 'Adicionar à playlist', 'chevron-right'),
+                 ('info', 'Detalhes…')], w=250)
     if sub:
         q = Popover(menu, 1124, 470, 220, 'Submenu')
         MenuList(q, [('plus', 'Nova playlist…'), None] + [('list-music', n) for n, _ in PLAYLISTS], w=220)
@@ -191,7 +226,7 @@ def track_menu(sub=False):
 def playlist_menu():
     root = variant(playlist, 'Playlist — menu', 'playlist-menu')
     p = Popover(root, 1170, 92, 240)
-    MenuList(p, [('list-start', 'Tocar a seguir'), ('list-end', 'Adicionar à fila'), None, ('pencil', 'Renomear'), ('trash-2', 'Excluir playlist')], w=240)
+    MenuList(p, [('pencil', 'Renomear…'), None, ('trash-2', 'Excluir playlist')], w=240)
 
 
 def playlist_empty():
@@ -205,6 +240,7 @@ def draw():
         all_tracks()
         track_menu()
         track_menu(True)
+        details()
         q = Drawer(variant(all_tracks, 'Todas as faixas — fila', 'queue'), 'Fila', '7 faixas · 26 min', w=420, primary='', secondary='')
         hd = F(q, 'now', col=True, fw=True, gap=8)
         T(hd, 'Tocando agora', 12, 'm', C['faint'])
@@ -218,6 +254,7 @@ def draw():
             r = F(nx, 'Row ' + tr[0], row=True, fw=True, h=52, pad=[0, 8, 0, 4], gap=10, r=8, cross='center')
             I(r, 'grip-vertical', 16, C['faint']); Cover(r, tr[5], 36, 5)
             tt = F(r, 't', col=True, fw=True, gap=1); T(tt, tr[0], 14, 'm', C['ink'], maxl=1, fw=True); T(tt, tr[1], 12, 'r', C['dim'], maxl=1, fw=True)
+            reg(IconButton(r, 'ellipsis', 'subtle', 28, C['faint']), 'icon', 'menu-fila')
             reg(IconButton(r, 'x', 'subtle', 28, C['faint']), 'icon', 'tirar-da-fila')
         m = Modal(variant(all_tracks, 'Nova playlist', 'playlist-new'), 'Nova playlist', w=440, primary='Criar')
         Input(m, 'Ex.: Para correr', label='Nome', fw=True, value='Domingo')

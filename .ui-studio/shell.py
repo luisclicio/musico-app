@@ -69,16 +69,13 @@ def Sidebar(lay, active, rail=False, search=None, scanning=False):
     lg = F(brand, 'logo', row=True, w=26, h=26, r=7, fill=C['brand'], align='center', cross='center'); I(lg, 'audio-lines', 16, C['onBrand'])
     T(brand, 'Musico', 16, 's', C['ink'])
     F(side, 'gap', w=1, h=8)
-    s = Input(side, 'Buscar faixas', 'search', fw=True, value=search)
-    reg(s, 'nav', 'Buscar')
-    F(side, 'gap', w=1, h=8)
     for label, icon in NAV:
         _nav_item(side, label, icon, label == active, right={'Todas as faixas': '3.580', 'Favoritas': '64'}.get(label))
     hd = F(side, 'Playlists head', row=True, fw=True, h=36, pad=[14, 4, 0, 10], cross='center')
     T(hd, 'Playlists', 12, 'm', C['faint'], fw=True)
     reg(IconButton(hd, 'plus', 'subtle', 26, C['dim']), 'icon', 'nova-playlist')
     for name, n in PLAYLISTS:
-        _nav_item(side, name, 'list-music', name == active, right=str(n))
+        _nav_item(side, name, 'list-music', name == active)
     F(side, 'space', w=1, fh=True)
     if scanning:
         card = F(side, 'Scan', col=True, fw=True, pad=12, gap=8, r=10, fill=C['surface'], stroke=C['border'])
@@ -105,7 +102,10 @@ def PlayerBar(root, w, compact=False, idle=False):
     left = F(bar, 'Track', row=True, w=220 if compact else 300, gap=12, cross='center')
     if idle:
         e = F(left, 'Cover', row=True, w=52, h=52, r=8, fill=C['sunken'], align='center', cross='center'); I(e, 'music', 20, C['faint'])
-        T(left, 'Nada tocando', 14, 'r', C['dim'])
+        tx = F(left, 'text', col=True, fw=True, gap=2)
+        T(tx, 'Nada tocando', 14, 'm', C['ink'], maxl=1, fw=True); T(tx, 'Escolha uma faixa para tocar', 13, 'r', C['dim'], maxl=1, fw=True)
+        # Kept in place, disabled: the bar does not move when a track starts.
+        I(F(left, 'fav', row=True, w=32, h=32, align='center', cross='center'), 'heart', 18, C['border'])
     else:
         reg(Cover(left, t[5], 52, 8), 'button', 'Tocando agora')
         tx = F(left, 'text', col=True, fw=True, gap=2)
@@ -115,8 +115,9 @@ def PlayerBar(root, w, compact=False, idle=False):
     ctl = F(mid, 'buttons', row=True, gap=compact and 4 or 10, cross='center')
     reg(IconButton(ctl, 'shuffle', 'subtle', 32, C['dim']), 'icon', 'aleatorio')
     reg(IconButton(ctl, 'skip-back', 'subtle', 34, C['text']), 'icon', 'anterior')
-    pb = F(ctl, 'Play', row=True, w=40, h=40, r=20, fill=C['sunken'] if idle else ACC, align='center', cross='center')
-    I(pb, 'play' if idle else 'pause', 18, C['faint'] if idle else ON_ACC); reg(pb, 'icon', 'tocar')
+    # Idle, play plays the list on screen from its first track.
+    pb = F(ctl, 'Play', row=True, w=40, h=40, r=20, fill=C['brand'] if idle else ACC, align='center', cross='center')
+    I(pb, 'play' if idle else 'pause', 18, C['onBrand'] if idle else ON_ACC); reg(pb, 'icon', 'tocar')
     reg(IconButton(ctl, 'skip-forward', 'subtle', 34, C['text']), 'icon', 'proxima')
     rp = IconButton(ctl, 'repeat', 'subtle', 32, ACC); reg(rp, 'icon', 'repetir')
     if not compact:
@@ -143,17 +144,36 @@ def Screen(title, slug, active, w=1440, h=900, rail=None, search=None, scanning=
     lay = F(root, 'layout', row=True, fw=True, fh=True)
     Sidebar(lay, active, rail=rail, search=search, scanning=scanning)
     content = F(lay, 'Content', col=True, fw=True, fh=True, clip=True)
+    WindowControls(content)
     PlayerBar(root, w, compact=w < 1100, idle=idle)
+    global _SEARCH
+    _SEARCH = search
     return content
 
 
-def Header(parent, title, sub=None, actions=None, cover=None, compact=False):
-    h = F(parent, 'Header', row=True, fw=True, pad=[24, 24, 16, 24] if compact else [28, 32, 18, 32], gap=16, cross='center')
+_SEARCH = None
+
+
+def WindowControls(parent, bar=True):
+    """The title bar the app draws: it drags the window; minimize, maximize, close at the end."""
+    b = F(parent, 'Title bar', row=True, fw=bar, h=36, pad=[0, 8, 0, 8], gap=2, cross='center', align='max')
+    for icon, name in (('minus', 'minimizar'), ('square', 'maximizar'), ('x', 'fechar')):
+        reg(IconButton(b, icon, 'subtle', 28, C['dim']), 'icon', name)
+    return b
+
+
+def Header(parent, title, sub=None, actions=None, cover=None, compact=False, search=True):
+    """The section's title and summary; the search field under it (the app keeps it there, not in the sidebar)."""
+    wrap = F(parent, 'Header', col=True, fw=True, pad=[8, 24, 16, 24] if compact else [8, 32, 18, 32], gap=14)
+    h = F(wrap, 'title row', row=True, fw=True, gap=16, cross='center')
     if cover: Cover(h, cover, 72, 10)
     tt = F(h, 'title', col=True, fw=True, gap=4)
     T(tt, title, 24 if compact else 28, 's', C['ink'], maxl=1, fw=True)
     if sub: T(tt, sub, 13, 'r', C['dim'])
     if actions: actions(h)
+    if search:
+        f = Input(wrap, 'Buscar por título, artista ou arquivo', 'search', fw=True, value=_SEARCH)
+        reg(f, 'nav', 'Buscar')
     return h
 
 
@@ -162,11 +182,7 @@ def Body(parent, gap=0, pad=None):
 
 
 def play_actions(h, compact=False):
-    Button(h, 'Tocar', 'primary', 'play')
-    if compact:
-        reg(IconButton(h, 'shuffle', 'default', 32), 'icon', 'aleatorio')
-    else:
-        Button(h, 'Aleatório', 'default', 'shuffle')
+    """No header buttons: the player bar's play plays the list on screen."""
 
 
 # ---------- track list ----------

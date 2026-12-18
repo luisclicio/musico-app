@@ -47,3 +47,15 @@ Mudanças na engine copiada:
 - `icons.py`: o primeiro `m` de um caminho SVG passou a ser tratado como absoluto.
 - `build.py`: aceita `SILENT_LABELS`.
 - `kit.py`: aceita campos sem borda.
+
+## Synced with the app (2026-12-18)
+
+The mockups follow what the app does:
+- The search field sits under each section's title, not in the sidebar. Playlists in the sidebar show no count.
+- The header has no Play or Shuffle button. With nothing loaded, the player bar's play plays the list on screen.
+- The window draws its own title bar (minimize, maximize, close); a setting switches to the system's.
+- With nothing playing, the player bar keeps the heart in place, disabled.
+- Track menu: Tocar, Favoritar, Adicionar à playlist, Detalhes… (new `track-details` frame). Playlist menu: Renomear…, Excluir playlist.
+- Settings: Pastas, Listas (hide repeated songs), Aparência (theme as icons, cover accent), Janela (own title bar).
+- "Segundo plano" (close keeps playing, notification, musicod) is planned with the tray and the daemon; it is not in the app yet.
+- TUI: help gains `i` for details, the playlist menu loses "Tocar em ordem aleatória", and `tui-details` is new.

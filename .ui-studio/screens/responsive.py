@@ -53,8 +53,6 @@ def _rows(body, idx, playing=NOW):
 
 def phone_library():
     b = _phone('Celular — Todas as faixas', 'phone-library', 'Faixas')
-    acts = F(b, 'actions', row=True, fw=True, pad=[0, 20, 12, 20], gap=8)
-    Button(acts, 'Tocar', 'primary', 'play', size='md', fw=True); Button(acts, 'Aleatório', 'default', 'shuffle', size='md', fw=True)
     _rows(b, range(9))
 
 
@@ -142,8 +140,8 @@ def phone_settings():
     group('Pastas incluídas', [('~/Música', '3.412 faixas', lambda r: I(r, 'chevron-right', 18, C['faint'])),
                                ('~/Downloads/Singles', '168 faixas', lambda r: I(r, 'chevron-right', 18, C['faint'])),
                                ('Adicionar pasta', None, lambda r: I(r, 'folder-plus', 18, C['brand']))])
-    group('Reprodução', [('Sem pausa entre faixas', None, lambda r: Switch(r, True)), ('Notificação ao trocar de faixa', None, lambda r: Switch(r, True))])
-    group('Aparência', [('Tema', 'Sistema', lambda r: I(r, 'chevron-right', 18, C['faint'])),
+    group('Listas', [('Não mostrar músicas repetidas', None, lambda r: Switch(r, False))])
+    group('Aparência', [('Tema', 'Igual ao sistema', lambda r: I(r, 'chevron-right', 18, C['faint'])),
                         ('Cor de destaque da capa', None, lambda r: Switch(r, True))])
 
 
@@ -155,8 +153,6 @@ def _phone_inner(root, title, tab, back=False, sub=None):
     tt = F(root, 'title', col=True, fw=True, pad=[0, 20, 12, 20], gap=4)
     T(tt, title, 26, 's', C['ink'])
     if sub: T(tt, sub, 13, 'r', C['dim'])
-    acts = F(root, 'actions', row=True, fw=True, pad=[0, 20, 8, 20], gap=8)
-    Button(acts, 'Tocar', 'primary', 'play', size='md', fw=True); Button(acts, 'Aleatório', 'default', 'shuffle', size='md', fw=True)
     body = F(root, 'Body', col=True, fw=True, fh=True, clip=True)
     mini = F(root, 'Mini player', row=True, fw=True, h=64, pad=[0, 12, 0, 12], gap=12, cross='center', fill=C['surface'], stroke=C['border'], sides=[1, 0, 0, 0])
     reg(mini, 'button', 'Tocando agora')
@@ -199,11 +195,11 @@ def draw():
         phone_settings()
         phone_first_run()
         s = Sheet(variant(phone_library, 'Celular — Menu da faixa', 'phone-track-menu'), 'Café Frio', h=420)
-        MenuList(s, [('list-start', 'Tocar a seguir'), ('list-end', 'Adicionar à fila'), ('list-plus', 'Adicionar à playlist', 'chevron-right'),
-                     ('heart', 'Tirar das favoritas'), ('folder-search', 'Mostrar na pasta')], w=350)
+        MenuList(s, [('play', 'Tocar'), ('heart', 'Remover das favoritas'), ('list-plus', 'Adicionar à playlist', 'chevron-right'),
+                     ('info', 'Detalhes…')], w=350)
         s = Sheet(variant(phone_library, 'Celular — Adicionar à playlist', 'phone-add-playlist'), 'Adicionar à playlist', h=460)
         MenuList(s, [('plus', 'Nova playlist…'), None] + [('list-music', n) for n, _ in PLAYLISTS], w=350)
         s = Sheet(variant(phone_playlist, 'Celular — Menu da playlist', 'phone-playlist-menu'), 'Para estudar', h=330)
-        MenuList(s, [('list-start', 'Tocar a seguir'), ('list-end', 'Adicionar à fila'), ('pencil', 'Renomear'), ('trash-2', 'Excluir playlist')], w=350)
+        MenuList(s, [('pencil', 'Renomear…'), ('trash-2', 'Excluir playlist')], w=350)
         s = Sheet(variant(phone_playlists, 'Celular — Nova playlist', 'phone-playlist-new'), 'Nova playlist', h=300, primary='Criar')
         Input(s, '', label='Nome', fw=True, value='Domingo', size='lg')

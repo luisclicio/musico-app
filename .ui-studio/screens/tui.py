@@ -122,13 +122,14 @@ def help_overlay():
     library('TUI — Ajuda', 'tui-help')
     root = ROOT[0]
     W, H = 140 * CW, 44 * CH
-    w, h = 64 * CW, 22 * CH
+    w, h = 64 * CW, 23 * CH
     hb = F(root, 'Help', col=True, x=(W - w) // 2, y=(H - h) // 2, w=w, h=h, fill=C['surface'], stroke=C['brand'], r=4, pad=[0, 2 * CW, 0, 2 * CW], absolute=True)
     line(hb, [(' Atalhos ', C['brand'], True)])
     for k, d in [('espaço', 'tocar / pausar'), ('n  p', 'próxima / anterior'), ('←  →', 'voltar / avançar 5 s'), ('+  -', 'volume'),
-                 ('s  r', 'aleatório / repetir'), ('f', 'favoritar a faixa'), ('a', 'adicionar à playlist'), ('enter', 'tocar a faixa selecionada'),
+                 ('s  r', 'aleatório / repetir'), ('f', 'favoritar a faixa'), ('a', 'adicionar à playlist'), ('i', 'detalhes da faixa'),
+                 ('enter', 'tocar a faixa selecionada'),
                  ('1 2 3 4', 'faixas, pastas, favoritas, playlists'), ('/', 'buscar'), ('q', 'mostrar a fila'), ('tab', 'trocar de painel'),
-                 ('Q', 'sair (o musicod continua tocando)'), ('', ''), ('esc', 'fechar')]:
+                 ('Q', 'sair'), ('', ''), ('esc', 'fechar')]:
         line(hb, [(pad(k, 12), C['brand'], True), (d, C['text'])])
     reg(hb, 'close', 'esc')
 
@@ -190,7 +191,7 @@ def now_playing():
     line(info, [('⤨ aleatório: não   ', C['dim']), ('↻ repetir: todas   ', ACC), ('vol 70%', C['dim'])])
     line(info, [('', C['dim'])])
     line(info, [('A seguir', C['faint'])])
-    for n, i in enumerate([1, 2, 3, 4, 5]):
+    for n, i in enumerate(range(1, 14)):
         line(info, [(f'{n + 1:>2}  ', C['faint']), (pad(TRACKS[i][0] + ' · ' + TRACKS[i][1], 44), C['text']), (TRACKS[i][3], C['dim'])])
     keys(root, [('espaço', 'pausar'), ('n', 'próxima'), ('p', 'anterior'), ('← →', '5 s'), ('s', 'aleatório'), ('r', 'repetir'), ('esc', 'voltar')])
 
@@ -236,9 +237,16 @@ def draw():
         popup(ROOT[0], 'Nova playlist', 48, 6, [], hint=' enter criar · esc cancelar',
               body=lambda pb: (line(pb, [('', C['dim'])]), line(pb, [(' Nome: ', C['dim']), ('Domingo▏', C['ink'])], fill=C['sunken'], name='input')))
         library('TUI — Menu da playlist', 'tui-playlist-menu', active='Para estudar', main_title='Para estudar · 42', content=playlist_view)
-        popup(ROOT[0], 'Para estudar', 36, 7, ['Tocar', 'Tocar em ordem aleatória', 'Renomear…', 'Excluir playlist…'], sel=2, hint=' enter · esc')
+        popup(ROOT[0], 'Para estudar', 36, 7, ['Tocar', 'Renomear…', 'Excluir playlist…'], sel=1, hint=' enter · esc')
         library('TUI — Excluir playlist', 'tui-playlist-delete', active='Para estudar', main_title='Para estudar · 42', content=playlist_view)
         popup(ROOT[0], 'Excluir "Para estudar"?', 48, 6, ['As 42 faixas continuam nas pastas.'], sel=-1, hint=' y excluir · n cancelar')
+        library('TUI — Detalhes da faixa', 'tui-details')
+        t = TRACKS[2]
+        fields = [('Título', t[0]), ('Artista', t[1]), ('Álbum', 'Litoral'), ('Ano', '2023'), ('Duração', t[3]),
+                  ('Formato', 'FLAC · 44,1 kHz · 16 bits · Estéreo'), ('Bitrate', '912 kbit/s'), ('Tamanho', '22,1 MB'),
+                  ('Pasta', '~/' + t[2]), ('Arquivo', t[0] + '.flac')]
+        popup(ROOT[0], 'Detalhes da faixa', 60, 15, [], hint=' o mostrar na pasta · c copiar caminho · esc fechar',
+              body=lambda pb: [line(pb, [(' ' + pad(k, 10), C['dim']), (v, C['ink'])]) for k, v in fields])
         now_playing()
         scanning()
         first_run()
