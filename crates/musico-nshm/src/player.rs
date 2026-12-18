@@ -92,6 +92,8 @@ pub struct QueueTrack {
     pub artist: String,
     /// Seconds.
     pub duration: f64,
+    /// The cover's image (the library's thumbnail), or an empty string.
+    pub cover: String,
 }
 
 /// The demo player's queue (fictitious tracks, no files).
@@ -261,7 +263,10 @@ impl Player {
     pub fn play_queue(&self, tracks: Vec<QueueTrack>, start: u32) {
         let tracks = tracks
             .into_iter()
-            .map(|t| Track::new(t.path, &t.title, &t.artist, Duration::from_secs_f64(t.duration.max(0.0))))
+            .map(|t| {
+                let cover = (!t.cover.is_empty()).then(|| t.cover.into());
+                Track::new(t.path, &t.title, &t.artist, Duration::from_secs_f64(t.duration.max(0.0))).with_cover(cover)
+            })
             .collect();
         self.link.send(Command::PlayQueue { tracks, start: start as usize });
     }

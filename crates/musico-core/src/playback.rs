@@ -11,12 +11,21 @@ pub struct Track {
     pub title: String,
     pub artist: String,
     pub duration: Duration,
+    /// Its cover's image, for the desktop's media controls (MPRIS).
+    #[serde(default)]
+    pub cover: Option<PathBuf>,
 }
 
 impl Track {
     /// A track known by its tags, for tests and samples.
     pub fn new(path: impl Into<PathBuf>, title: &str, artist: &str, duration: Duration) -> Self {
-        Self { path: path.into(), title: title.into(), artist: artist.into(), duration }
+        Self { path: path.into(), title: title.into(), artist: artist.into(), duration, cover: None }
+    }
+
+    /// The same track with `cover`.
+    pub fn with_cover(mut self, cover: Option<PathBuf>) -> Self {
+        self.cover = cover;
+        self
     }
 }
 
@@ -53,6 +62,9 @@ pub struct State {
     pub artist: String,
     pub position: Duration,
     pub duration: Duration,
+    /// The current track's cover, when it has one.
+    #[serde(default)]
+    pub cover: Option<PathBuf>,
     /// Why the last track could not play.
     pub error: Option<String>,
     pub shuffle: bool,
@@ -355,6 +367,7 @@ impl Playback {
             artist: track.artist.clone(),
             position: Duration::ZERO,
             duration: track.duration,
+            cover: track.cover.clone(),
             error: None,
             shuffle: self.state.shuffle,
             repeat: self.state.repeat,

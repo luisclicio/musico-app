@@ -114,13 +114,16 @@ async fn publish(player: &Player, last: Option<&State>, s: &State) {
         };
         let _ = player.set_playback_status(status).await;
     }
-    if last.is_none_or(|l| l.path != s.path || l.title != s.title || l.duration != s.duration) {
+    if last.is_none_or(|l| l.path != s.path || l.title != s.title || l.duration != s.duration || l.cover != s.cover) {
         let mut meta = Metadata::builder()
             .trackid(track_id(s))
             .title(s.title.clone())
             .length(micros(s.duration));
         if !s.artist.is_empty() {
             meta = meta.artist([s.artist.clone()]);
+        }
+        if let Some(cover) = &s.cover {
+            meta = meta.art_url(format!("file://{}", cover.display()));
         }
         let _ = player.set_metadata(meta.build()).await;
     }

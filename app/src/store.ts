@@ -280,7 +280,7 @@ export function createStore(player: Player, library: Library) {
       queue.set(list);
       playingFrom.set(sectionName());
       player.playQueue(
-        list.map((t) => ({ path: t.path, title: t.title, artist: t.artist, duration: t.duration })),
+        list.map((t) => ({ path: t.path, title: t.title, artist: t.artist, duration: t.duration, cover: t.cover })),
         index,
       );
     },

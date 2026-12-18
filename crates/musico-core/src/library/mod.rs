@@ -82,7 +82,7 @@ pub struct LibraryTrack {
 impl LibraryTrack {
     /// The track as the player queues it.
     pub fn to_track(&self) -> Track {
-        Track::new(self.path.clone(), &self.title, &self.artist, self.duration)
+        Track::new(self.path.clone(), &self.title, &self.artist, self.duration).with_cover(self.cover.clone())
     }
 }
 

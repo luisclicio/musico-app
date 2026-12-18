@@ -78,7 +78,7 @@ pub fn probe_with_cover(path: &Path) -> Result<(Track, Option<Box<[u8]>>), Strin
     }
     .unwrap_or_default();
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    let track = Track { path: path.to_owned(), title: title.filter(|t| !t.trim().is_empty()).unwrap_or(stem), artist: artist.unwrap_or_default(), duration };
+    let track = Track { path: path.to_owned(), title: title.filter(|t| !t.trim().is_empty()).unwrap_or(stem), artist: artist.unwrap_or_default(), duration, cover: None };
     Ok((track, cover))
 }
 
