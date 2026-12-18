@@ -240,3 +240,15 @@ test("the tiny bar's track opens the page with every control", async () => {
   }
 });
 
+test("favoriting a track keeps the list where it was scrolled", async () => {
+  const app = await open("./src/Demo.tsx", { width: 1200, height: 460 });
+  const row = "label:Maré Alta, Lívia Torres";
+  await app.waitFor(row);
+  await app.scroll(row, 200);
+  await app.wait(300);
+  const before = app.layout(row)!.y;
+  await app.press(`${row} >> label:Favoritar`);
+  await app.waitFor(`${row} >> label:Remover das favoritas`);
+  await app.wait(300);
+  expect(app.layout(row)!.y).toBe(before);
+});

@@ -1,5 +1,5 @@
 // The library window: sidebar, the current section and the player bar.
-import { keymap, platform, Text, View, windowSize } from "nsh";
+import { computed, keymap, platform, Text, View, windowSize } from "nsh";
 import type { Library, Player } from "musico-nshm";
 import { Button, Empty, FadeOnChange, IconButton, ListRow, IconSlot, Menu, MenuItem, MenuSeparator, Reveal, SearchField, WindowBar, WindowControls } from "../ui";
 import { ownTitleBar } from "../window";
@@ -170,6 +170,9 @@ function Content(props: { store: Store }) {
     const sec = s();
     return sec.kind === "playlist" ? sec.id : sec.kind === "favorites" ? 1 : undefined;
   };
+  // Only whether there are tracks: a refetched list (a favorite) keeps its
+  // TrackList, and so its scroll, instead of making a new one.
+  const hasTracks = computed(() => store.tracks().length > 0);
   return (
     <FadeOnChange when={JSON.stringify(s())} class="min-h-0 flex-1">
       {s().kind === "settings" ? (
@@ -177,7 +180,7 @@ function Content(props: { store: Store }) {
       ) : (
         <>
           {s().kind === "folder" ? <Subfolders store={store} /> : null}
-          {store.tracks().length ? (
+          {hasTracks() ? (
             <TrackList store={store} tracks={store.tracks()} playlist={playlistId()} />
           ) : s().kind === "folder" && store.subfolders().length ? null : (
             <Nothing store={store} />
