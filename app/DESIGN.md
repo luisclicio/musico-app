@@ -60,6 +60,7 @@ nsh Design Guides (`.claude/skills/nsh-design-guides`).
 | Current section in the sidebar | The selected fill moves to the new item; each item's fill fades, `instant` | instant |
 | Section changes (all, favorites, a playlist, a folder) | The list cross-fades, `base` | instant |
 | Rows arrive on entering a section | No wave: lists hold up to thousands of rows and the cross-fade already marks the change | — |
+| Playing track changes while its row is off screen | The list scrolls to center the row (`scrollToIndex`, animated); a visible row stays put | jumps |
 | Playing track changes | The new row's selected fill fades in, `instant`; the player bar's title and cover cross-fade, `base` | instant |
 | Track menu and playlist menu open | Grow from the trigger at 0.97 and slide 4 pt, `base`, ease-out; leave in `fast`, ease-in | appear and leave at once |
 | Submenu "Adicionar à playlist" | Cascades beside its row, the same as a menu | at once |

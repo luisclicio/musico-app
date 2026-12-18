@@ -1,6 +1,6 @@
 // The tracks of a section: a virtualized list of rows, each with its
 // cover, title, artist, length, a favorite toggle and a menu.
-import { List, Text, View } from "nsh";
+import { effect, List, reduceMotion, Text, untracked, View, type ListRef } from "nsh";
 import type { LibraryTrack } from "musico-nshm";
 import { Cover, IconButton, ListRow, Menu, MenuItem, MenuSeparator, Submenu } from "../ui";
 import { FAVORITES, type Store } from "../store";
@@ -18,8 +18,29 @@ export function clock(seconds: number): string {
  */
 export function TrackList(props: { store: Store; tracks: LibraryTrack[]; playlist?: number }) {
   const store = props.store;
+  let list: ListRef | undefined;
+  /** The rows on screen, so a track change scrolls only when its row is not. */
+  let visible = new Set<number>();
+  // When the playing track changes (not on each tick of its position),
+  // bring its row into view, centered.
+  let shown = untracked(() => store.playerState().path);
+  effect(() => {
+    const path = store.playerState().path;
+    if (path === shown) return;
+    shown = path;
+    untracked(() => {
+      const index = props.tracks.findIndex((t) => t.path === path);
+      if (index >= 0 && !visible.has(index)) {
+        list?.scrollToIndex({ index, animated: !reduceMotion(), viewPosition: 0.5 });
+      }
+    });
+  });
   return (
     <List
+      ref={list}
+      onViewableItemsChange={(info) => {
+        visible = new Set(info.viewableItems.map((v) => v.index));
+      }}
       each={props.tracks}
       keyExtractor={(t, i) => `${t.id}:${i}`}
       estimatedItemSize={48}
