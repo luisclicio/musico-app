@@ -68,3 +68,7 @@ No control disappears without a way to reach it:
 - Under 520 px (`tiny`): track, play, next and expand; rows drop the heart and the length (in the ⋯ menu and the details).
 - TUI under 100 columns: one pane fills the width: the list, the sections on Tab (every playlist and Configurações), the queue on q (x, K J, C). The now-playing page drops the cover.
 - TUI keys added for parity: K J move in the queue, C clears it, `,` opens the settings.
+
+## Brand (page 04, `screens/brand.py`)
+
+The monogram, chosen on 2026-12-18 from four options (Onda, Disco, Monograma, Pasta): the app icon, small sizes, the one-colour tray glyph on dark and light panels and the logo. The build writes its SVGs to `build/brand/option-3/`; `wordmark.py` writes the name as Figtree outlines (`build/brand/wordmark.svg`). The app copies them to `app/assets/icon.svg`, `app/src/ui/brand/` and `app/src/assets/tray.svg`.

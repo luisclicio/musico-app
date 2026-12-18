@@ -3,18 +3,57 @@
   "backend": "figcraft",
   "file": "design",
   "kit": "nsh",
-  "icons": {"pack": "lucide", "dir": "node_modules/lucide-static/icons"},
+  "icons": {
+    "pack": "lucide",
+    "dir": "node_modules/lucide-static/icons"
+  },
   "pages": [
-    {"name": "00 Foundations", "slug": "00-foundations", "module": "screens.foundations"},
-    {"name": "01 Desktop", "slug": "01-desktop", "module": "screens.desktop"},
-    {"name": "02 Responsivo", "slug": "02-responsive", "module": "screens.responsive"},
-    {"name": "03 TUI", "slug": "03-tui", "module": "screens.tui"}
+    {
+      "name": "00 Foundations",
+      "slug": "00-foundations",
+      "module": "screens.foundations"
+    },
+    {
+      "name": "01 Desktop",
+      "slug": "01-desktop",
+      "module": "screens.desktop"
+    },
+    {
+      "name": "02 Responsivo",
+      "slug": "02-responsive",
+      "module": "screens.responsive"
+    },
+    {
+      "name": "03 TUI",
+      "slug": "03-tui",
+      "module": "screens.tui"
+    },
+    {
+      "name": "04 Marca",
+      "slug": "04-brand",
+      "module": "screens.brand"
+    }
   ],
   "flows": [
-    {"name": "Desktop", "start": "all-tracks"},
-    {"name": "Primeira execução", "start": "first-run"},
-    {"name": "Janela estreita", "start": "compact"},
-    {"name": "Celular", "start": "phone-library"},
-    {"name": "TUI", "start": "tui-library"}
+    {
+      "name": "Desktop",
+      "start": "all-tracks"
+    },
+    {
+      "name": "Primeira execução",
+      "start": "first-run"
+    },
+    {
+      "name": "Janela estreita",
+      "start": "compact"
+    },
+    {
+      "name": "Celular",
+      "start": "phone-library"
+    },
+    {
+      "name": "TUI",
+      "start": "tui-library"
+    }
   ]
 }

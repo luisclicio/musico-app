@@ -9,5 +9,6 @@
     }
   },
   "theme": "./theme.json",
-  "singleInstance": true
+  "singleInstance": true,
+  "icon": "./assets/icon.svg"
 }

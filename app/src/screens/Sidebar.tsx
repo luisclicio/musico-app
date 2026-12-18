@@ -1,21 +1,15 @@
 // The sidebar: the library's sections, the playlists, and the scan's progress.
 import { Text, View } from "nsh";
 import { ownTitleBar } from "../window";
-import { IconButton, NavItem, Progress, SectionTitle, WindowBar } from "../ui";
+import { Brand, IconButton, NavItem, Progress, SectionTitle, WindowBar } from "../ui";
 import { sameSection, type Section, type Store } from "../store";
 import { dialog } from "./dialogs";
 
 export function Sidebar(props: { store: Store; compact: boolean }) {
   const store = props.store;
   const is = (s: Section) => sameSection(store.section(), s);
-  const brand = () => (
-    <>
-        <View class="size-6 items-center justify-center rounded-(--radius-sm) bg-primary">
-          <Text class="text-xs font-semibold text-primary-foreground">M</Text>
-        </View>
-        {props.compact ? null : <Text class="text-base font-semibold text-sidebar-foreground">Musico</Text>}
-    </>
-  );
+  const brand = () => <Brand name={!props.compact} />;
+
   const favorites = () => store.playlists().find((p) => p.favorites);
   return (
     <View

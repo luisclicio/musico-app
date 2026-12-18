@@ -55,7 +55,7 @@ def Sidebar(lay, active, rail=False, search=None, scanning=False):
              fill=C['side'], stroke=C['border'], sides=[0, 1, 0, 0], cross='center' if rail else None)
     if rail:
         lg = F(side, 'logo', row=True, w=36, h=36, r=9, fill=C['brand'], align='center', cross='center')
-        I(lg, 'audio-lines', 18, C['onBrand'])
+        _mark(lg, 18)
         F(side, 'gap', w=1, h=10)
         for label, icon in NAV:
             _nav_item(side, label, icon, label == active, rail=True)
@@ -65,8 +65,8 @@ def Sidebar(lay, active, rail=False, search=None, scanning=False):
         _nav_item(side, 'Configurações', 'settings', active == 'Configurações', rail=True)
         return side
     brand = F(side, 'brand', row=True, fw=True, h=36, gap=10, pad=[0, 6, 0, 6], cross='center')
-    lg = F(brand, 'logo', row=True, w=26, h=26, r=7, fill=C['brand'], align='center', cross='center'); I(lg, 'audio-lines', 16, C['onBrand'])
-    T(brand, 'Musico', 16, 's', C['ink'])
+    lg = F(brand, 'logo', row=True, w=26, h=26, r=7, fill=C['brand'], align='center', cross='center'); _mark(lg, 18)
+    T(brand, 'musico', 19, 's', C['ink'], ls=-0.3)  # the wordmark (app: ui/brand/wordmark.svg)
     F(side, 'gap', w=1, h=8)
     for label, icon in NAV:
         _nav_item(side, label, icon, label == active, right={'Todas as faixas': '3.580', 'Favoritas': '64'}.get(label))
@@ -168,6 +168,12 @@ def NarrowBar(root, w, tiny=False, idle=False):
         reg(IconButton(bar, 'list-ordered', 'subtle', 36, C['dim']), 'icon', 'fila')
     reg(IconButton(bar, 'chevron-up', 'subtle', 36, C['dim']), 'icon', 'expandir')
     return wrap
+
+
+def _mark(parent, size):
+    """The app's mark (the monogram), in the brand's ink, as the app tints it."""
+    from screens.brand import Mark
+    Mark(parent, 3, size, mono=C['onBrand'])
 
 
 # ---------- screen ----------

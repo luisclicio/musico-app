@@ -4,6 +4,7 @@ export { Button, IconButton, type ButtonSize, type ButtonVariant } from "./Butto
 export { Dialog } from "./Dialog";
 export { Cover, DragChip, Empty, PlayingBars, Progress, type CoverSize } from "./Feedback";
 export { SearchField, TextField } from "./Field";
+export { Brand } from "./Brand";
 export { Icon, type IconName } from "./Icon";
 export { Badge, IconSlot, ListRow, NavItem, SectionTitle, Separator } from "./List";
 export { ContextMenu, Menu, MenuItem, MenuSeparator, Submenu, popupSurface } from "./Menu";
