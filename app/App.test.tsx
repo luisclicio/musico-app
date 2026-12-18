@@ -1,31 +1,92 @@
-// The bridge end to end: commands go to the engine thread in Rust, and its
-// states come back to TSX through `onState`.
+// The library window on the demo player and an in-memory library of
+// fictitious tracks (`src/Demo.tsx`): Rust does the work behind every step.
 import { expect, open, test } from "nsh/test";
 
-test("shows nothing playing at first", async () => {
-  const app = await open("./src/Demo.tsx");
+const wide = { width: 1200, height: 800 };
+
+test("lists every track and nothing plays at first", async () => {
+  const app = await open("./src/Demo.tsx", wide);
+  await app.waitFor("text:Maré Alta");
   expect(app.texts()).toContain("Nada tocando");
+  expect(app.texts()).toContain("6 faixas · 21 min");
 });
 
-test("plays, advances the clock and pauses", async () => {
-  const app = await open("./src/Demo.tsx");
-  await app.press("Tocar");
-  await app.waitFor("text:Maré Alta");
-  await app.waitFor("text:0:01 / 3:58", { timeout: 4000 });
-  await app.press("Pausar");
-  await app.waitFor("Tocar");
+test("a row plays its list; the bar follows, pauses and skips", async () => {
+  const app = await open("./src/Demo.tsx", wide);
+  await app.press("label:Concreto e Flor, Os Paralelos");
+  await app.waitFor("id:duration");
+  await app.waitFor("text:3:21");
+  await app.waitFor("text:0:01", { timeout: 4000 });
+  await app.press("label:Pausar");
+  await app.waitFor("label:Tocar");
+  await app.press("label:Próxima");
+  await app.waitFor("text:Domingo Lento");
 });
 
-test("skips to the next track", async () => {
-  const app = await open("./src/Demo.tsx");
-  await app.press("Tocar");
-  await app.waitFor("text:Maré Alta");
-  await app.press("Próxima");
+test("search ignores accents and says when nothing matches", async () => {
+  const app = await open("./src/Demo.tsx", wide);
+  await app.type("label:Buscar por título, artista ou arquivo", "cafe");
+  await app.waitFor("text:Café Frio");
+  expect(app.texts()).not.toContain("Maré Alta");
+  await app.type("label:Buscar por título, artista ou arquivo", "zzz");
+  await app.waitFor("text:Nada encontrado");
+});
+
+test("a favorite shows in Favoritas", async () => {
+  const app = await open("./src/Demo.tsx", wide);
+  await app.waitFor("text:Avenida Sul");
+  await app.press("label:Ações de Avenida Sul");
+  await app.press("text:Favoritar");
+  await app.press("label:Favoritas");
+  await app.waitFor("text:Avenida Sul");
+  expect(app.texts()).not.toContain("Maré Alta");
+});
+
+test("a new playlist from a track's menu, renamed, then deleted", async () => {
+  const app = await open("./src/Demo.tsx", wide);
+  await app.press("label:Ações de Maré Alta");
+  await app.press("text:Adicionar à playlist");
+  await app.press("text:Nova playlist…");
+  await app.type("label:Nome", "Manhãs");
+  await app.press("text:Criar");
+  await app.press("label:Manhãs");
+  await app.waitFor("text:1 faixa · 4 min");
+
+  await app.press("label:Ações da playlist");
+  await app.press("text:Renomear…");
+  await app.clear("label:Nome");
+  await app.type("label:Nome", "Domingo");
+  await app.press("text:Renomear");
+  await app.waitFor("label:Domingo");
+
+  await app.press("label:Ações da playlist");
+  await app.press("text:Excluir playlist…");
+  await app.press("text:Excluir playlist");
+  await app.waitFor("text:Todas as faixas");
+  expect(app.texts()).not.toContain("Domingo");
+});
+
+test("a playlist needs a name", async () => {
+  const app = await open("./src/Demo.tsx", wide);
+  await app.press("label:Nova playlist");
+  await app.press("text:Criar");
+  await app.waitFor("text:A playlist precisa de um nome.");
+});
+
+test("folders browse into their subfolders", async () => {
+  const app = await open("./src/Demo.tsx", wide);
+  await app.press("label:Pastas");
+  await app.press("label:Lívia Torres");
   await app.waitFor("text:Janela Aberta");
+  expect(app.texts()).not.toContain("Café Frio");
+  await app.press("label:Pasta de cima");
+  await app.waitFor("text:Singles");
 });
 
-test("says so when a folder has no music", async () => {
-  const app = await open("./src/Demo.tsx");
-  await app.press("Tocar uma pasta");
-  await app.waitFor("text:Nenhuma música em /nonexistent");
+test("a narrow window keeps the sidebar's icons", async () => {
+  const app = await open("./src/Demo.tsx", { width: 600, height: 800 });
+  await app.waitFor("text:Maré Alta");
+  expect(app.texts()).not.toContain("Playlists");
+  await app.press("label:Favoritas");
+  await app.waitFor("text:Nenhuma favorita ainda");
 });

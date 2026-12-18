@@ -196,6 +196,27 @@ impl Library {
 
     // ---------- folders ----------
 
+    /// Includes `path` without looking at the disk, and records `tracks` in
+    /// it as a scan would: a library of fictitious tracks for demos and
+    /// tests (nothing is played from it).
+    pub fn insert_demo(&mut self, path: &Path, tracks: &[Track]) -> Result<FolderId> {
+        let tx = self.db.transaction()?;
+        tx.execute("INSERT INTO folders (path) VALUES (?1)", [key(path)])?;
+        let id = tx.last_insert_rowid();
+        for t in tracks {
+            let name = t.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            tx.execute(
+                "INSERT INTO tracks (folder_id, path, mtime, size, title, artist, duration_ms, cover, search)
+                 VALUES (?1, ?2, 0, 0, ?3, ?4, ?5, NULL, ?6)",
+                params![id, key(&t.path), t.title, t.artist, t.duration.as_millis() as i64,
+                        search::fold(&format!("{} {} {}", t.title, t.artist, name))],
+            )?;
+        }
+        tx.commit()?;
+        Ok(id)
+    }
+
+
     /// Includes `path`. A folder inside an included one is refused; included
     /// folders inside `path` are merged into it.
     pub fn add_folder(&mut self, path: &Path) -> Result<FolderId> {

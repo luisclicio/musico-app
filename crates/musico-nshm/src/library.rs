@@ -121,9 +121,31 @@ impl Library {
     /// Opens the library in the app's data folder (created the first time),
     /// with cover thumbnails in its cache folder, and watches its folders.
     pub fn new() -> Result<Self, String> {
-        let data = data_dir().ok_or("the app has no data folder")?;
+        // `nsh_core::data_dir` works before the reactive runtime starts (the
+        // prelude's needs it), so the library can open at the module's top.
+        let data = nsh_core::data_dir().ok_or("the app has no data folder")?;
         let cache = nsh_core::cache_dir().unwrap_or_else(|| data.join("cache"));
         let lib = core::Library::open(&data.join("library.sqlite"), &cache.join("covers")).map_err(|e| e.to_string())?;
+        Ok(Self::with(lib))
+    }
+
+    /// A library of fictitious tracks in memory, in `/Música` (no files: for
+    /// the demo player and the headless tests). Nothing is watched or saved.
+    pub fn demo() -> Result<Self, String> {
+        let covers = std::env::temp_dir().join("musico-demo-covers");
+        let mut lib = core::Library::in_memory(&covers).map_err(|e| e.to_string())?;
+        let t = |dir: &str, title: &str, artist: &str, secs| {
+            musico_core::Track::new(format!("/Música/{dir}/{title}.flac"), title, artist, std::time::Duration::from_secs(secs))
+        };
+        let tracks = [
+            t("Lívia Torres", "Maré Alta", "Lívia Torres", 238),
+            t("Lívia Torres", "Janela Aberta", "Lívia Torres", 252),
+            t("Lívia Torres", "Domingo Lento", "Lívia Torres", 219),
+            t("Os Paralelos", "Concreto e Flor", "Os Paralelos", 201),
+            t("Os Paralelos", "Avenida Sul", "Os Paralelos", 187),
+            t("Singles", "Café Frio", "Bruna Sato", 174),
+        ];
+        lib.insert_demo(Path::new("/Música"), &tracks).map_err(|e| e.to_string())?;
         Ok(Self::with(lib))
     }
 

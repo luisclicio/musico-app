@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Musico is a simple, modern music player built with Native Shell (https://nsh.dev, CLI `nsh` 0.10). The first target is Linux desktop (GTK4) and TUI. Windows and Android come later, so layouts must stay responsive.
 
-So far there is a real playback engine, the SQLite library (bridged, not yet on screen), the bridge and a minimal player screen. There is no daemon, tray or MPRIS yet.
+So far there is a real playback engine, the SQLite library and the library window (desktop GUI). There is no TUI layout, daemon, tray or MPRIS yet.
 
 - `crates/musico-core`:
   - `playback.rs`: pure rules. `apply(Command)` returns an `Effect` (Load/Pause/Resume/Stop) that the backend must carry out.
@@ -14,11 +14,14 @@ So far there is a real playback engine, the SQLite library (bridged, not yet on 
   - `backend.rs`: the `Backend` trait, `Clock` (a silent fake used by tests and `Player.demo()`) and `AnyBackend`.
   - `audio/`: symphonia decoding (`probe`, `Decoder`, which outputs stereo f32 and seeks accurately) and cpal `Output`. Opus comes from `symphonia-adapter-libopus` (libopus bundled, built with CMake), registered in `decoder::codecs()`; always decode through that registry, never `symphonia::default::get_codecs()`.
   - `library/`: `Library` over rusqlite. Included folders (no nesting), an incremental scan by mtime + size (files that failed are remembered in `unreadable` until they change), accent-insensitive search on a folded `search` column, favorites as playlist id 1 (`kind = 'favorites'`), playlists with contiguous positions, cover thumbnails (256 px JPEG named by content hash) and `watch::Watcher` (debounced `notify`).
-- `crates/musico-nshm`: the `Library` class (`library.rs`: async members run on `blocking`, a thread rescans what the watcher reports, `onChange` + `listen()` like the player) and the `Player` class (`player.rs`, `playQueue(tracks, start)` plays library tracks). `new Player()` plays on the sound card; `Player.demo()` is silent and loads a sample queue. `playFolder("~/Música")` scans a folder and plays it.
+- `crates/musico-nshm`: the `Library` class (`library.rs`: async members run on `blocking`, a thread rescans what the watcher reports, `onChange` + `listen()` like the player) and the `Player` class (`player.rs`, `playQueue(tracks, start)` plays library tracks). `new Player()` plays on the sound card; `Player.demo()` is silent. `Library.demo()` is an in-memory library of fictitious tracks (no files), for the headless tests.
 - `app/`:
-  - `App.tsx`: the entry, with a real player.
-  - `src/PlayerScreen.tsx`: the screen.
-  - `src/Demo.tsx`: the entry the headless tests open.
+  - `App.tsx`: the entry, with the real player and library.
+  - `theme.json`: the theme tokens (`nsh.json` `"theme"`). `DESIGN.md`: the design standards and each screen's motion inventory.
+  - `src/ui/`: the styled `ui` layer (one file per family, Lucide icons in `ui/icons/`). Screens import only from `../ui`. `src/Gallery.tsx` shows every component (`nsh run src/Gallery.tsx`).
+  - `src/store.ts`: on-screen state; lists are `resource`s refetched when the library's `onChange` bumps a version.
+  - `src/screens/`: the library window (`LibraryScreen`, `Sidebar`, `TrackList`, `PlayerBar`, `Settings`, `dialogs`).
+  - `src/Demo.tsx`: the window on `Player.demo()` and `Library.demo()`, what the headless tests open.
 
 ## nsh skills
 
@@ -44,6 +47,8 @@ One deliberate deviation: our nshm lives in `crates/` instead of `ext/`, so it c
   - `nsh test`: headless tests (`*.test.tsx`).
   - `nsh run`: GTK window. `nsh run --target tui` runs the terminal version.
 - `app/tsconfig.json` excludes `target/`: the libopus CMake build writes a `.ts` dependency file there that `nsh check` would otherwise type-check.
+- Screenshots need a real window (there is no Xvfb): pipe steps into `nsh test src/Demo.tsx --target linux`, e.g. `echo "await app.setColorScheme('dark'); await app.screenshot('/tmp/x.png')" | nsh test src/Demo.tsx --target linux`. Menus are native popups and do not show in them.
+- Headless tests default to a 390 pt viewport, below the 820 pt breakpoint: pass `{ width: 1200, height: 800 }` to `open` for the wide layout.
 - With no cached build, `nsh test` compiles a headless runner at opt-level 3. With every core in parallel it ran out of memory on a 16 GB machine, so `.cargo/config.toml` limits cargo to 4 jobs (it applies to `nsh` builds too).
 
 ## The TSX ↔ Rust bridge

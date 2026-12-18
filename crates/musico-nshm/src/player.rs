@@ -1,6 +1,6 @@
 //! `Player`: the engine on a thread of its own, its states forwarded to TSX.
 
-use std::{path::PathBuf, time::Duration};
+use std::time::Duration;
 
 use musico_core::{
     Command, Engine, State, Status, Track, audio,
@@ -24,6 +24,8 @@ pub struct PlayerState {
     pub status: PlayerStatus,
     /// Index of the current track in the queue, or -1.
     pub index: i32,
+    /// The current track's file; empty when nothing is loaded.
+    pub path: String,
     pub title: String,
     pub artist: String,
     /// Seconds into the track.
@@ -43,6 +45,7 @@ impl From<&State> for PlayerState {
                 Status::Paused => PlayerStatus::Paused,
             },
             index: s.index.map_or(-1, |i| i as i32),
+            path: s.path.display().to_string(),
             title: s.title.clone(),
             artist: s.artist.clone(),
             position: s.position.as_secs_f64(),
@@ -66,14 +69,6 @@ pub struct QueueTrack {
 fn sample_queue() -> Vec<Track> {
     let t = |title: &str, artist: &str, secs| Track::new(title, title, artist, Duration::from_secs(secs));
     vec![t("Maré Alta", "Lívia Torres", 238), t("Janela Aberta", "Lívia Torres", 252), t("Concreto e Flor", "Os Paralelos", 201)]
-}
-
-/// `~` at the start of `path` is the home folder.
-fn expand(path: &str) -> PathBuf {
-    match (path.strip_prefix('~'), std::env::var_os("HOME")) {
-        (Some(rest), Some(home)) => PathBuf::from(home).join(rest.trim_start_matches('/')),
-        _ => PathBuf::from(path),
-    }
 }
 
 /// The music player: commands go to the engine's thread, state comes back
@@ -104,18 +99,6 @@ impl Player {
             let _ = tx.send(s.clone());
         });
         Player { engine, states: Some(rx), listeners: Vec::new(), last: PlayerState::default() }
-    }
-
-    /// Plays the audio files under `path` (`~` is the home folder) and its
-    /// subfolders, by path; resolves with how many were found.
-    pub async fn play_folder(this: Instance<Self>, path: String) -> u32 {
-        let dir = expand(&path);
-        let tracks = blocking(move || audio::scan(&dir)).await.unwrap_or_default();
-        let count = tracks.len() as u32;
-        if count > 0 {
-            this.with(|p| p.engine.send(Command::PlayQueue { tracks, start: 0 }));
-        }
-        count
     }
 
     /// The user's music folder (XDG `MUSIC`, else `~/Music`).

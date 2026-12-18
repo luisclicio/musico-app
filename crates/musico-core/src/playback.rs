@@ -34,6 +34,8 @@ pub struct State {
     pub status: Status,
     /// Index in the queue of the current track; `None` when stopped with nothing loaded.
     pub index: Option<usize>,
+    /// The current track's file; empty when nothing is loaded.
+    pub path: PathBuf,
     pub title: String,
     pub artist: String,
     pub position: Duration,
@@ -194,6 +196,7 @@ impl Playback {
         self.state = State {
             status: if status == Status::Stopped { Status::Playing } else { status },
             index: Some(index),
+            path: track.path.clone(),
             title: track.title.clone(),
             artist: track.artist.clone(),
             position: Duration::ZERO,

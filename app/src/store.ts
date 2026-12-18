@@ -1,0 +1,155 @@
+// The app's state: what the sidebar has chosen, the library's lists, the
+// player's state and the scan's progress. Rust owns the library and the
+// player; this side owns what is on screen and asks again when the library
+// says it changed.
+import { batch, resource, signal } from "nsh";
+import type { Library, LibraryChange, LibraryFolder, LibraryPlaylist, LibraryTrack, Player, PlayerState } from "musico-nshm";
+
+/** What the main area shows. */
+export type Section =
+  | { kind: "all" }
+  | { kind: "favorites" }
+  | { kind: "playlist"; id: number }
+  | { kind: "folder"; path: string }
+  | { kind: "settings" };
+
+export const FAVORITES = 1;
+
+export function sameSection(a: Section, b: Section): boolean {
+  if (a.kind !== b.kind) return false;
+  if (a.kind === "playlist" && b.kind === "playlist") return a.id === b.id;
+  if (a.kind === "folder" && b.kind === "folder") return a.path === b.path;
+  return true;
+}
+
+export type Store = ReturnType<typeof createStore>;
+
+export function createStore(player: Player, library: Library) {
+  const section = signal<Section>({ kind: "all" });
+  const query = signal("");
+  /** Bumped whenever the library says it changed: every list asks again. */
+  const version = signal(0);
+  const playerState = signal<PlayerState>(player.state);
+  const scan = signal<LibraryChange>({ scanning: false, done: 0, total: 0 });
+  /** A failure to show near what caused it, until the next action. */
+  const notice = signal("");
+  /** The list the player was last given: the player bar finds the current track's cover in it. */
+  const queue = signal<LibraryTrack[]>([]);
+
+  player.onState((next) => playerState.set(next));
+  library.onChange((change) => {
+    if (change.scanning) scan.set(change);
+    else batch(() => {
+      scan.set({ scanning: false, done: 0, total: 0 });
+      version.update((v) => v + 1);
+    });
+  });
+  void player.listen();
+  void library.listen();
+
+  const folders = resource(version, () => library.folders(), { initialValue: [] as LibraryFolder[] });
+  const playlists = resource(version, () => library.playlists(), { initialValue: [] as LibraryPlaylist[] });
+  const allCount = resource(version, async () => (await library.tracks()).length, { initialValue: 0 });
+
+  /** The tracks of the current section (the search's results while there is a query in "all"). */
+  const tracks = resource(
+    () => ({ s: section(), q: query().trim(), v: version() }),
+    async ({ s, q }): Promise<LibraryTrack[]> => {
+      switch (s.kind) {
+        case "all":
+          return q ? library.search(q) : library.tracks();
+        case "favorites":
+          return library.playlistTracks(FAVORITES);
+        case "playlist":
+          return library.playlistTracks(s.id);
+        case "folder":
+          return library.tracksIn(s.path);
+        case "settings":
+          return [];
+      }
+    },
+    { initialValue: [] },
+  );
+
+  /** The folders directly inside the open folder. */
+  const subfolders = resource(
+    () => {
+      const s = section();
+      return s.kind === "folder" ? { path: s.path, v: version() } : undefined;
+    },
+    ({ path }) => library.subfolders(path),
+    { initialValue: [] },
+  );
+
+  async function run<T>(work: () => Promise<T>): Promise<T | undefined> {
+    notice.set("");
+    try {
+      return await work();
+    } catch (e) {
+      notice.set(String(e instanceof Error ? e.message : e));
+      return undefined;
+    }
+  }
+
+  return {
+    player,
+    library,
+    section,
+    query,
+    playerState,
+    scan,
+    notice,
+    queue,
+    folders,
+    playlists,
+    allCount,
+    tracks,
+    subfolders,
+
+    open(next: Section) {
+      batch(() => {
+        section.set(next);
+        if (next.kind !== "all") query.set("");
+      });
+    },
+
+    /** Plays `list` from the track at `index`: the list becomes the queue. */
+    play(list: LibraryTrack[], index: number) {
+      queue.set(list);
+      player.playQueue(
+        list.map((t) => ({ path: t.path, title: t.title, artist: t.artist, duration: t.duration })),
+        index,
+      );
+    },
+
+    toggleFavorite: (id: number) => run(() => library.toggleFavorite(id)),
+    addToPlaylist: (playlist: number, ids: number[]) => run(() => library.addToPlaylist(playlist, ids)),
+    removeFromPlaylist: (playlist: number, position: number) => run(() => library.removeFromPlaylist(playlist, position)),
+
+    async createPlaylist(name: string, withTracks: number[] = []) {
+      const id = await run(() => library.createPlaylist(name));
+      if (id !== undefined && withTracks.length) await run(() => library.addToPlaylist(id, withTracks));
+      return id;
+    },
+    renamePlaylist: (id: number, name: string) => run(() => library.renamePlaylist(id, name)),
+    async deletePlaylist(id: number) {
+      await run(() => library.deletePlaylist(id));
+      const s = section();
+      if (s.kind === "playlist" && s.id === id) section.set({ kind: "all" });
+    },
+
+    /** Includes `path` and scans it; resolves with whether it was included. */
+    async addFolder(path: string) {
+      notice.set("");
+      try {
+        await library.addFolder(path);
+      } catch (e) {
+        return String(e instanceof Error ? e.message : e);
+      }
+      void run(() => library.scan());
+      return "";
+    },
+    removeFolder: (id: number) => run(() => library.removeFolder(id)),
+    rescan: () => run(() => library.scan()),
+  };
+}

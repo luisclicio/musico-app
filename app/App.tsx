@@ -1,10 +1,16 @@
 import { mount } from "nsh";
 import { Window } from "nsh/desktop";
-import { Player } from "musico-nshm";
-import { PlayerScreen } from "./src/PlayerScreen";
+import { Library, Player } from "musico-nshm";
+import { LibraryScreen } from "./src/screens/LibraryScreen";
 
-// The engine plays on the sound card from a Rust thread; its states reach
-// the screen through the bridge in crates/musico-nshm.
+// The engine plays on the sound card from a Rust thread and the library
+// lives in the app's data folder; both reach the screen through the bridge
+// in crates/musico-nshm.
 const player = new Player();
+const library = new Library();
 
-mount(() => <Window id="main" title="Musico">{() => <PlayerScreen player={player} />}</Window>);
+mount(() => (
+  <Window id="main" title="Musico" minSize={{ width: 360, height: 480 }} defaultSize={{ width: 1180, height: 760 }} restoreBounds>
+    {() => <LibraryScreen player={player} library={library} />}
+  </Window>
+));

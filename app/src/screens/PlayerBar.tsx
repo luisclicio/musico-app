@@ -1,0 +1,95 @@
+// The player bar: what plays, the transport, the position and the volume.
+import { signal, Text, View } from "nsh";
+import { Cover, FadeOnChange, IconButton, Slider } from "../ui";
+import type { Store } from "../store";
+import { clock } from "./TrackList";
+
+export function PlayerBar(props: { store: Store; compact: boolean }) {
+  const store = props.store;
+  const state = store.playerState;
+  const volume = signal(1);
+  /** While the seek thumb is dragged, the dragged position; the engine's otherwise. */
+  const dragging = signal<number | null>(null);
+  const current = () => store.queue().find((t) => t.path === state().path);
+  const playing = () => state().status === "playing";
+  const idle = () => state().index < 0;
+
+  return (
+    <View class="flex-row items-center gap-4 border-t border-border bg-player px-4 py-3">
+      <FadeOnChange when={state().path} class={`min-w-0 flex-row items-center gap-3 ${props.compact ? "flex-1" : "w-64"}`}>
+        <Cover path={current()?.cover || undefined} size="bar" />
+        <View class="min-w-0 flex-1 gap-0.5">
+          <Text class="text-sm font-medium text-foreground" style={{ numberOfLines: 1 }}>
+            {state().title || "Nada tocando"}
+          </Text>
+          <Text class="text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
+            {state().error || state().artist || (idle() ? "Escolha uma faixa para tocar" : "")}
+          </Text>
+        </View>
+      </FadeOnChange>
+
+      <View class="flex-1 items-center gap-1">
+        <View class="flex-row items-center gap-2">
+          <IconButton icon="skip-back" label="Anterior" disabled={idle()} onPress={() => store.player.previous()} />
+          <IconButton
+            icon={playing() ? "pause-filled" : "play-filled"}
+            label={playing() ? "Pausar" : "Tocar"}
+            variant="primary"
+            round
+            size="lg"
+            disabled={idle()}
+            onPress={() => store.player.toggle()}
+          />
+          <IconButton icon="skip-forward" label="Próxima" disabled={idle()} onPress={() => store.player.next()} />
+        </View>
+        {props.compact ? null : (
+          <View class="w-full max-w-xl flex-row items-center gap-2">
+            <Text class="w-10 text-right text-xs tabular-nums text-muted-foreground" testID="position">
+              {clock(dragging() ?? state().position)}
+            </Text>
+            <Slider
+              class="flex-1"
+              label="Posição"
+              value={dragging() ?? state().position}
+              max={Math.max(state().duration, 1)}
+              disabled={idle()}
+              onChange={(v) => dragging.set(v)}
+              onCommit={(v) => {
+                store.player.seek(v);
+                dragging.set(null);
+              }}
+            />
+            <Text class="w-10 text-xs tabular-nums text-muted-foreground" testID="duration">
+              {clock(state().duration)}
+            </Text>
+          </View>
+        )}
+      </View>
+
+      {props.compact ? null : (
+        <View class="w-64 flex-row items-center justify-end gap-2">
+          <IconButton
+            icon={volume() === 0 ? "volume-x" : volume() < 0.5 ? "volume-1" : "volume-2"}
+            label={volume() === 0 ? "Ativar som" : "Silenciar"}
+            onPress={() => {
+              const next = volume() === 0 ? 1 : 0;
+              volume.set(next);
+              store.player.setVolume(next);
+            }}
+          />
+          <Slider
+            class="w-28"
+            label="Volume"
+            value={volume()}
+            max={1}
+            step={0.01}
+            onChange={(v) => {
+              volume.set(v);
+              store.player.setVolume(v);
+            }}
+          />
+        </View>
+      )}
+    </View>
+  );
+}
