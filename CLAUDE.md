@@ -6,14 +6,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Musico is a simple, modern music player built with Native Shell (https://nsh.dev, CLI `nsh` 0.10). The first target is Linux desktop (GTK4) and TUI. Windows and Android come later, so layouts must stay responsive.
 
-So far there is a real playback engine, the bridge and a minimal player screen. There is no library, daemon, tray or MPRIS yet.
+So far there is a real playback engine, the SQLite library (bridged, not yet on screen), the bridge and a minimal player screen. There is no daemon, tray or MPRIS yet.
 
 - `crates/musico-core`:
   - `playback.rs`: pure rules. `apply(Command)` returns an `Effect` (Load/Pause/Resume/Stop) that the backend must carry out.
   - `engine.rs`: a thread that applies commands, polls the backend and sends every changed `State` to a sink.
   - `backend.rs`: the `Backend` trait, `Clock` (a silent fake used by tests and `Player.demo()`) and `AnyBackend`.
-  - `audio/`: symphonia decoding (`probe`, `Decoder`, which outputs stereo f32 and seeks accurately) and cpal `Output`.
-- `crates/musico-nshm`: the `Player` class. `new Player()` plays on the sound card; `Player.demo()` is silent and loads a sample queue. `playFolder("~/Música")` scans a folder and plays it.
+  - `audio/`: symphonia decoding (`probe`, `Decoder`, which outputs stereo f32 and seeks accurately) and cpal `Output`. Opus comes from `symphonia-adapter-libopus` (libopus bundled, built with CMake), registered in `decoder::codecs()`; always decode through that registry, never `symphonia::default::get_codecs()`.
+  - `library/`: `Library` over rusqlite. Included folders (no nesting), an incremental scan by mtime + size (files that failed are remembered in `unreadable` until they change), accent-insensitive search on a folded `search` column, favorites as playlist id 1 (`kind = 'favorites'`), playlists with contiguous positions, cover thumbnails (256 px JPEG named by content hash) and `watch::Watcher` (debounced `notify`).
+- `crates/musico-nshm`: the `Library` class (`library.rs`: async members run on `blocking`, a thread rescans what the watcher reports, `onChange` + `listen()` like the player) and the `Player` class (`player.rs`, `playQueue(tracks, start)` plays library tracks). `new Player()` plays on the sound card; `Player.demo()` is silent and loads a sample queue. `playFolder("~/Música")` scans a folder and plays it.
 - `app/`:
   - `App.tsx`: the entry, with a real player.
   - `src/PlayerScreen.tsx`: the screen.
@@ -37,10 +38,12 @@ One deliberate deviation: our nshm lives in `crates/` instead of `ext/`, so it c
 - Core tests: `cargo test -p musico-core`. Run a single test with `cargo test -p musico-core <name>`.
 - Real sound card (ignored by default, plays at volume 0): `cargo test -p musico-core -- --ignored`.
 - Check the bridge: `cargo check -p musico-nshm`.
+- Try the library on a real folder: `cargo run -p musico-core --release --example library -- <dir>`; `--example unreadable -- <dir>` lists the files that fail and why.
 - App, run from `app/`:
   - `nsh check`: type-checks the TSX against `.nsh/types/musico-nshm.d.ts`, which is generated from the Rust doc comments.
   - `nsh test`: headless tests (`*.test.tsx`).
   - `nsh run`: GTK window. `nsh run --target tui` runs the terminal version.
+- `app/tsconfig.json` excludes `target/`: the libopus CMake build writes a `.ts` dependency file there that `nsh check` would otherwise type-check.
 - With no cached build, `nsh test` compiles a headless runner at opt-level 3. With every core in parallel it ran out of memory on a 16 GB machine, so `.cargo/config.toml` limits cargo to 4 jobs (it applies to `nsh` builds too).
 
 ## The TSX ↔ Rust bridge
@@ -64,7 +67,6 @@ Values that cross into JS use `#[derive(JsObject)]` for structs and `#[derive(Pr
 - **Formats:** MP3, FLAC, OGG/Opus, M4A/AAC and WAV. There is no streaming, M3U, global shortcuts or ReplayGain in v1.
 - **Audio (decided):** we use our own symphonia + cpal, not nsh's `AudioPlayer`. In nsh 0.10, `AudioPlayer` is a `gtk::MediaFile` on the GTK main loop: it has no audio in the TUI, cannot run in `musicod`, has no gapless and needs the system's GStreamer plugins. `MediaSession` (MPRIS) is not in 0.10, so MPRIS will come from a crate such as `mpris-server` in the core.
 - **Gapless:** a feeder thread decodes into an `rtrb` ring. At the end of a track it splices the upcoming one into the same stream when the sample rate matches; otherwise the engine opens a new stream. A seek or a manual skip rebuilds the stream. There is no resampling: a track opens a stream at its own rate.
-- **Missing formats:** symphonia has no Opus decoder, so Opus needs libopus later.
 - **Risk:** the nsh docs on tray, single-instance and Storage were only partly read, so verify those APIs in nsh's source before relying on them. Prototype the nshm-to-TSX event bridge (background threads pushing state) first.
 
 ## Design (`.ui-studio/`)

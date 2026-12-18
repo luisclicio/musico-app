@@ -1,0 +1,345 @@
+//! `Library`: musico-core's library in the app's data folder, its folders
+//! watched. Every call that touches the database runs off the engine thread
+//! (`blocking`) and resolves as a Promise.
+
+use std::{
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, mpsc},
+    thread,
+};
+
+use musico_core::library::{self as core, watch::Watcher};
+use nsh_core::prelude::*;
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+
+/// An included folder.
+#[derive(Debug, Clone, Default, PartialEq, JsObject)]
+pub struct LibraryFolder {
+    pub id: i64,
+    pub path: String,
+    /// Tracks found in it.
+    pub tracks: u32,
+}
+
+/// A folder inside an included one.
+#[derive(Debug, Clone, Default, PartialEq, JsObject)]
+pub struct LibrarySubfolder {
+    pub path: String,
+    pub name: String,
+    /// Tracks in it and in its subfolders.
+    pub tracks: u32,
+}
+
+/// A track of the library.
+#[derive(Debug, Clone, Default, PartialEq, JsObject)]
+pub struct LibraryTrack {
+    pub id: i64,
+    pub path: String,
+    pub title: String,
+    pub artist: String,
+    /// Seconds.
+    pub duration: f64,
+    pub favorite: bool,
+    /// The cover thumbnail's path, or an empty string.
+    pub cover: String,
+}
+
+/// A playlist; `favorites` marks the fixed one, which cannot be renamed or deleted.
+#[derive(Debug, Clone, Default, PartialEq, JsObject)]
+pub struct LibraryPlaylist {
+    pub id: i64,
+    pub name: String,
+    pub favorites: bool,
+    pub tracks: u32,
+    /// Seconds.
+    pub duration: f64,
+}
+
+/// What a scan changed.
+#[derive(Debug, Clone, Default, PartialEq, JsObject)]
+pub struct ScanReport {
+    pub added: u32,
+    pub updated: u32,
+    pub removed: u32,
+    /// Audio files that could not be read.
+    pub failed: u32,
+}
+
+/// What `onChange` listeners hear: a scan's progress (`done` of `total`
+/// files), or that the library changed (`total` 0).
+#[derive(Debug, Clone, Default, PartialEq, JsObject)]
+pub struct LibraryChange {
+    pub scanning: bool,
+    pub done: u32,
+    pub total: u32,
+}
+
+fn path_string(p: &Path) -> String {
+    p.display().to_string()
+}
+
+impl From<core::LibraryTrack> for LibraryTrack {
+    fn from(t: core::LibraryTrack) -> Self {
+        Self {
+            id: t.id,
+            path: path_string(&t.path),
+            title: t.title,
+            artist: t.artist,
+            duration: t.duration.as_secs_f64(),
+            favorite: t.favorite,
+            cover: t.cover.as_deref().map(path_string).unwrap_or_default(),
+        }
+    }
+}
+
+impl From<core::ScanReport> for ScanReport {
+    fn from(r: core::ScanReport) -> Self {
+        Self { added: r.added, updated: r.updated, removed: r.removed, failed: r.failed }
+    }
+}
+
+fn tracks(list: Vec<core::LibraryTrack>) -> Vec<LibraryTrack> {
+    list.into_iter().map(Into::into).collect()
+}
+
+type Shared = Arc<Mutex<core::Library>>;
+
+/// The music library: included folders, their tracks, favorites and
+/// playlists. Changes found on disk are scanned on their own and reported
+/// through `onChange` once `listen()` runs.
+#[class]
+pub struct Library {
+    inner: Shared,
+    watcher: Arc<Mutex<Option<Watcher>>>,
+    events: UnboundedSender<LibraryChange>,
+    inbox: Option<UnboundedReceiver<LibraryChange>>,
+    listeners: Vec<Callback<LibraryChange>>,
+}
+
+#[class]
+impl Library {
+    /// Opens the library in the app's data folder (created the first time),
+    /// with cover thumbnails in its cache folder, and watches its folders.
+    pub fn new() -> Result<Self, String> {
+        let data = data_dir().ok_or("the app has no data folder")?;
+        let cache = nsh_core::cache_dir().unwrap_or_else(|| data.join("cache"));
+        let lib = core::Library::open(&data.join("library.sqlite"), &cache.join("covers")).map_err(|e| e.to_string())?;
+        Ok(Self::with(lib))
+    }
+
+    fn with(lib: core::Library) -> Self {
+        let (events, inbox) = unbounded_channel();
+        let inner: Shared = Arc::new(Mutex::new(lib));
+        let (changes, changed) = mpsc::channel::<PathBuf>();
+        let watcher = Watcher::new(changes).ok();
+        let watcher = Arc::new(Mutex::new(watcher));
+        // Rescans what the watcher reports, one batch at a time.
+        {
+            let inner = inner.clone();
+            let events = events.clone();
+            thread::Builder::new()
+                .name("musico-library-watch".into())
+                .spawn(move || {
+                    while let Ok(first) = changed.recv() {
+                        let mut paths = vec![first];
+                        paths.extend(changed.try_iter());
+                        paths.sort();
+                        paths.dedup();
+                        let mut any = false;
+                        for p in paths {
+                            if let Ok(r) = inner.lock().unwrap().rescan_path(&p) {
+                                any |= r.added + r.updated + r.removed > 0;
+                            }
+                        }
+                        if any && events.send(LibraryChange::default()).is_err() {
+                            return;
+                        }
+                    }
+                })
+                .expect("spawn the library watcher thread");
+        }
+        let this = Self { inner, watcher, events, inbox: Some(inbox), listeners: Vec::new() };
+        this.watch_folders();
+        this
+    }
+
+    /// Points the watcher at the included folders.
+    fn watch_folders(&self) {
+        let folders: Vec<PathBuf> = self.inner.lock().unwrap().folders().map(|f| f.into_iter().map(|f| f.path).collect()).unwrap_or_default();
+        if let Some(w) = self.watcher.lock().unwrap().as_mut() {
+            w.set(&folders);
+        }
+    }
+
+    /// Calls `listener` with each scan's progress and each change.
+    pub fn on_change(&mut self, #[args(change)] listener: Callback<LibraryChange>) {
+        self.listeners.push(listener);
+    }
+
+    /// Forwards changes to the listeners until the library is disposed. Call it once.
+    pub async fn listen(this: Instance<Self>) {
+        let Some(mut inbox) = this.with_mut(|l| l.inbox.take()) else { return };
+        while let Some(change) = inbox.recv().await {
+            this.with(|l| {
+                for listener in &l.listeners {
+                    listener.post(change.clone());
+                }
+            });
+        }
+    }
+
+    /// The included folders.
+    pub async fn folders(this: Instance<Self>) -> Result<Vec<LibraryFolder>, String> {
+        run(&this, |l| {
+            Ok(l.folders()?
+                .into_iter()
+                .map(|f| LibraryFolder { id: f.id, path: path_string(&f.path), tracks: f.tracks })
+                .collect())
+        })
+        .await
+    }
+
+    /// Includes the folder at `path` (absolute); scan to find its tracks.
+    pub async fn add_folder(this: Instance<Self>, path: String) -> Result<i64, String> {
+        let id = run(&this, move |l| l.add_folder(Path::new(&path))).await?;
+        this.with(|l| l.watch_folders());
+        Ok(id)
+    }
+
+    /// Stops including folder `id`: its tracks leave the library, the
+    /// favorites and the playlists; the files stay on disk.
+    pub async fn remove_folder(this: Instance<Self>, id: i64) -> Result<(), String> {
+        run(&this, move |l| l.remove_folder(id)).await?;
+        this.with(|l| {
+            l.watch_folders();
+            let _ = l.events.send(LibraryChange::default());
+        });
+        Ok(())
+    }
+
+    /// Scans every included folder, reporting progress to the listeners.
+    pub async fn scan(this: Instance<Self>) -> Result<ScanReport, String> {
+        let events = this.with(|l| l.events.clone());
+        let progress = events.clone();
+        let report = run(&this, move |l| {
+            let mut last = 0;
+            l.scan(|done, total| {
+                // A report per 2% is plenty for a progress bar.
+                if done == total || done - last >= (total / 50).max(1) {
+                    last = done;
+                    let _ = progress.send(LibraryChange { scanning: true, done, total });
+                }
+            })
+        })
+        .await?;
+        let _ = events.send(LibraryChange::default());
+        Ok(report.into())
+    }
+
+    /// Every track, by title.
+    pub async fn tracks(this: Instance<Self>) -> Result<Vec<LibraryTrack>, String> {
+        run(&this, |l| l.tracks().map(tracks)).await
+    }
+
+    /// The tracks directly in the folder at `path`, by file name.
+    pub async fn tracks_in(this: Instance<Self>, path: String) -> Result<Vec<LibraryTrack>, String> {
+        run(&this, move |l| l.tracks_in(Path::new(&path)).map(tracks)).await
+    }
+
+    /// The folders directly inside `path` that hold tracks.
+    pub async fn subfolders(this: Instance<Self>, path: String) -> Result<Vec<LibrarySubfolder>, String> {
+        run(&this, move |l| {
+            Ok(l.subfolders(Path::new(&path))?
+                .into_iter()
+                .map(|s| LibrarySubfolder { path: path_string(&s.path), name: s.name, tracks: s.tracks })
+                .collect())
+        })
+        .await
+    }
+
+    /// Tracks whose title, artist or file name hold every word of `query`,
+    /// ignoring case and accents (at most 500).
+    pub async fn search(this: Instance<Self>, query: String) -> Result<Vec<LibraryTrack>, String> {
+        run(&this, move |l| l.search(&query).map(tracks)).await
+    }
+
+    /// Adds or removes track `id` from the favorites; whether it is one now.
+    pub async fn toggle_favorite(this: Instance<Self>, id: i64) -> Result<bool, String> {
+        edited(&this, move |l| l.toggle_favorite(id)).await
+    }
+
+    /// The favorites first, then the other playlists by name.
+    pub async fn playlists(this: Instance<Self>) -> Result<Vec<LibraryPlaylist>, String> {
+        run(&this, |l| {
+            Ok(l.playlists()?
+                .into_iter()
+                .map(|p| LibraryPlaylist {
+                    id: p.id,
+                    name: p.name,
+                    favorites: p.favorites,
+                    tracks: p.tracks,
+                    duration: p.duration.as_secs_f64(),
+                })
+                .collect())
+        })
+        .await
+    }
+
+    /// The tracks of playlist `id`, in order.
+    pub async fn playlist_tracks(this: Instance<Self>, id: i64) -> Result<Vec<LibraryTrack>, String> {
+        run(&this, move |l| l.playlist_tracks(id).map(tracks)).await
+    }
+
+    /// Creates a playlist named `name`; its id.
+    pub async fn create_playlist(this: Instance<Self>, name: String) -> Result<i64, String> {
+        edited(&this, move |l| l.create_playlist(&name)).await
+    }
+
+    /// Renames playlist `id` (not the favorites).
+    pub async fn rename_playlist(this: Instance<Self>, id: i64, name: String) -> Result<(), String> {
+        edited(&this, move |l| l.rename_playlist(id, &name)).await
+    }
+
+    /// Deletes playlist `id` (not the favorites); its tracks stay in the library.
+    pub async fn delete_playlist(this: Instance<Self>, id: i64) -> Result<(), String> {
+        edited(&this, move |l| l.delete_playlist(id)).await
+    }
+
+    /// Adds `tracks` at the end of playlist `id`.
+    pub async fn add_to_playlist(this: Instance<Self>, id: i64, tracks: Vec<i64>) -> Result<(), String> {
+        edited(&this, move |l| l.add_to_playlist(id, &tracks)).await
+    }
+
+    /// Removes the track at `position` of playlist `id`.
+    pub async fn remove_from_playlist(this: Instance<Self>, id: i64, position: u32) -> Result<(), String> {
+        edited(&this, move |l| l.remove_from_playlist(id, position)).await
+    }
+
+    /// Moves the track at `from` to `to` in playlist `id`.
+    pub async fn move_in_playlist(this: Instance<Self>, id: i64, from: u32, to: u32) -> Result<(), String> {
+        edited(&this, move |l| l.move_in_playlist(id, from, to)).await
+    }
+}
+
+/// Runs `f` on the library off the engine thread.
+async fn run<T: Send + 'static>(
+    this: &Instance<Library>,
+    f: impl FnOnce(&mut core::Library) -> core::Result<T> + Send + 'static,
+) -> Result<T, String> {
+    let inner = this.with(|l| l.inner.clone());
+    blocking(move || f(&mut inner.lock().unwrap()).map_err(|e| e.to_string()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// [`run`], then tells the listeners the library changed.
+async fn edited<T: Send + 'static>(
+    this: &Instance<Library>,
+    f: impl FnOnce(&mut core::Library) -> core::Result<T> + Send + 'static,
+) -> Result<T, String> {
+    let out = run(this, f).await?;
+    this.with(|l| {
+        let _ = l.events.send(LibraryChange::default());
+    });
+    Ok(out)
+}

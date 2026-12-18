@@ -7,6 +7,14 @@ publish.workspace = true
 
 [dependencies]
 cpal = "0.18.2"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+notify-debouncer-mini = "0.8.0"
 rtrb = "0.4.1"
-symphonia-adapter-libopus = "0.3.0"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 symphonia = { version = "0.6.1", features = ["mp3", "flac", "vorbis", "ogg", "aac", "isomp4", "wav", "pcm", "alac"] }
+symphonia-adapter-libopus = "0.3.0"
+unicode-normalization = "0.1.26"
+xxhash-rust = { version = "0.8.21", features = ["xxh3"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
