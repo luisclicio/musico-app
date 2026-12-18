@@ -1,5 +1,5 @@
 // A glyph that swaps rather than jumps (Design Guides, "Layered feedback").
-import { createMotion, effect, untracked, View } from "nsh";
+import { createMotion, effect, signal, untracked, View } from "nsh";
 import { Icon, type IconName, type IconSize } from "./Icon";
 import { duration } from "./motion";
 import type { Tokens } from "nsh";
@@ -42,5 +42,51 @@ export function FadeOnChange(props: { when: unknown; children: import("nsh").JSX
     <View class={props.class} style={motion.style}>
       {props.children}
     </View>
+  );
+}
+
+/** Where a revealed view comes from: the trailing edge (a side panel) or below (a page). */
+export type RevealFrom = "end" | "below";
+
+/**
+ * A view that comes in while `show` and goes out when it turns false,
+ * staying mounted until its exit has played: from the trailing edge it
+ * slides in `base` (out `fast`), from below it rises a little as it fades.
+ * Reduced motion swaps it in place.
+ */
+export function Reveal(props: { show: boolean; from: RevealFrom; class?: string; children: import("nsh").JSX.Element }) {
+  const offset = props.from === "end" ? { translateX: 32 } : { translateY: 24 };
+  const axis = props.from === "end" ? "translateX" : "translateY";
+  const away = props.from === "end" ? 32 : 24;
+  const mounted = signal(untracked(() => props.show));
+  const motion = createMotion({ initial: untracked(() => props.show) ? {} : { opacity: 0, ...offset } });
+  let first = true;
+  effect(() => {
+    const on = props.show;
+    untracked(() => {
+      if (first) {
+        first = false;
+        if (!on) return;
+      }
+      if (on) {
+        mounted.set(true);
+        void motion.play({ keyframes: { opacity: [0, 1], [axis]: [away, 0] }, duration: duration.base, easing: "easeOut" });
+      } else if (mounted()) {
+        void motion
+          .play({ keyframes: { opacity: [1, 0], [axis]: [0, away] }, duration: duration.fast, easing: "easeIn" })
+          .then(() => {
+            if (!props.show) mounted.set(false);
+          });
+      }
+    });
+  });
+  return (
+    <>
+      {mounted() ? (
+        <View class={`${props.from === "end" ? "flex-row self-stretch" : ""} ${props.class ?? ""}`} style={motion.style}>
+          {props.children}
+        </View>
+      ) : null}
+    </>
   );
 }

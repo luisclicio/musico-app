@@ -1,26 +1,22 @@
 // The library window: sidebar, the current section and the player bar.
 import { keymap, Text, View, windowSize } from "nsh";
 import type { Library, Player } from "musico-nshm";
-import { Button, Empty, FadeOnChange, IconButton, ListRow, IconSlot, Menu, MenuItem, MenuSeparator, SearchField, WindowBar, WindowControls } from "../ui";
+import { Button, Empty, FadeOnChange, IconButton, ListRow, IconSlot, Menu, MenuItem, MenuSeparator, Reveal, SearchField, WindowBar, WindowControls } from "../ui";
 import { ownTitleBar } from "../window";
 import { createStore, type Store } from "../store";
 import { Dialogs, dialog } from "./dialogs";
 import { PlayerBar } from "./PlayerBar";
 import { Settings } from "./Settings";
 import { Sidebar } from "./Sidebar";
-import { clock, TrackList } from "./TrackList";
+import { TrackList } from "./TrackList";
+import { NowPlaying } from "./NowPlaying";
+import { QueuePanel } from "./QueuePanel";
+import { clock, count, total } from "./format";
 
 /** Below this width the sidebar keeps only its icons and the player bar its essentials. */
 const NARROW = 820;
 
-function total(seconds: number): string {
-  const minutes = Math.round(seconds / 60);
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
-}
 
-function count(n: number): string {
-  return `${n} ${n === 1 ? "faixa" : "faixas"}`;
-}
 
 function parent(path: string): string {
   return path.slice(0, path.lastIndexOf("/")) || "/";
@@ -84,9 +80,6 @@ function Header(props: { store: Store }) {
           </Text>
           {summary() ? <Text class="text-sm text-muted-foreground">{summary()}</Text> : null}
         </View>
-        {s().kind !== "settings" && list().length ? (
-          <Button label="Tocar" icon="play-filled" variant="primary" onPress={() => store.play(list(), 0)} />
-        ) : null}
         {playlist() ? (
           <Menu trigger={<IconButton icon="ellipsis" label="Ações da playlist" variant="secondary" />}>
             <MenuItem
@@ -195,13 +188,14 @@ export function LibraryScreen(props: { player: Player; library: Library }) {
   const store = createStore(props.player, props.library);
   const narrow = () => windowSize().width < NARROW;
 
-  keymap.bind("space", () => store.player.toggle(), { when: "notEditing", overFocused: "pointer" });
+  keymap.bind("space", () => store.toggle(), { when: "notEditing", overFocused: "pointer" });
   keymap.bind("mod+f", () => store.open({ kind: "all" }));
   keymap.bind("mod+n", () => dialog.set({ kind: "new-playlist", tracks: [] }));
 
   return (
     <View class="flex-1 bg-background">
-      <View class="min-h-0 flex-1 flex-row">
+      {/* Under the now-playing page the library stays mounted (its scroll kept), hidden from screen readers. */}
+      <View class="min-h-0 flex-1 flex-row" accessibilityElementsHidden={store.view() === "now-playing"}>
         <Sidebar store={store} compact={narrow()} />
         <View class="min-w-0 flex-1">
           {ownTitleBar() ? (
@@ -212,8 +206,17 @@ export function LibraryScreen(props: { player: Player; library: Library }) {
           <Header store={store} />
           <Content store={store} />
         </View>
+        <Reveal show={store.queueOpen() && !narrow() && store.view() === "library"} from="end">
+          <QueuePanel store={store} />
+        </Reveal>
       </View>
       <PlayerBar store={store} compact={narrow()} />
+      <Reveal show={store.view() === "now-playing"} from="below" class="absolute inset-0 flex-row bg-stage">
+        <NowPlaying store={store} />
+        <Reveal show={store.queueOpen() && !narrow()} from="end">
+          <QueuePanel store={store} />
+        </Reveal>
+      </Reveal>
       <Dialogs store={store} />
     </View>
   );

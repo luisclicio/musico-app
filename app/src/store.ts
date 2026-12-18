@@ -2,8 +2,10 @@
 // player's state and the scan's progress. Rust owns the library and the
 // player; this side owns what is on screen and asks again when the library
 // says it changed.
-import { batch, effect, resource, signal, Storage } from "nsh";
-import type { Library, LibraryChange, LibraryFolder, LibraryPlaylist, LibraryTrack, Player, PlayerState, RepeatMode } from "musico-nshm";
+import { batch, computed, effect, resource, signal, Storage, untracked } from "nsh";
+import { coverAccent, showAccent } from "./appearance";
+import { Library } from "musico-nshm";
+import type { LibraryChange, LibraryFolder, LibraryPlaylist, LibraryTrack, Player, PlayerState, RepeatMode } from "musico-nshm";
 
 /** What the main area shows. */
 export type Section =
@@ -55,6 +57,67 @@ export function createStore(player: Player, library: Library) {
   });
   void player.listen();
   void library.listen();
+
+  /** The track that plays, as the library gave it (cover, favorite). */
+  // A computed: the player's state ticks several times a second, and what
+  // reads the track (covers, which fade in when made) must not rerun then.
+  const current = computed(() => {
+    const index = playerState().index;
+    return index >= 0 ? queue()[index] : undefined;
+  });
+  /** The tracks after the current one, in play order; reread only when the queue changes. */
+  const upcoming = signal<LibraryTrack[]>([]);
+  let queueVersion = -1;
+  effect(() => {
+    const v = playerState().queueVersion;
+    if (v === queueVersion) return;
+    queueVersion = v;
+    untracked(() => {
+      const list = queue();
+      upcoming.set(player.upcoming().map((i) => list[i]).filter((t) => t !== undefined));
+    });
+  });
+  /** The open section's name, as its page's title says it. */
+  const sectionName = () => {
+    const sec = section();
+    switch (sec.kind) {
+      case "all":
+        return query().trim() ? `Busca por “${query().trim()}”` : "Todas as faixas";
+      case "favorites":
+        return "Favoritas";
+      case "playlist":
+        return playlists().find((p) => p.id === sec.id)?.name ?? "Playlist";
+      case "folder":
+        return sec.path.split("/").filter(Boolean).pop() ?? sec.path;
+      case "settings":
+        return "";
+    }
+  };
+  /** Where the queue came from ("Todas as faixas", a playlist's name...). */
+  const playingFrom = signal("");
+  /** The current track's cover at up to 640 px, for the now-playing page. */
+  const largeCover = resource(
+    () => playerState().path || undefined,
+    async (path) => (path ? await library.largeCover(path) : ""),
+  );
+  /** The window shows the library, or the track that plays filling it. */
+  const view = signal<"library" | "now-playing">("library");
+  /** The queue's panel is open beside the library. */
+  const queueOpen = signal(false);
+
+  // The accent follows the cover that plays (when the setting is on).
+  let accentFor: string | undefined;
+  effect(() => {
+    const cover = current()?.cover || undefined;
+    const on = coverAccent();
+    const key = on ? cover : undefined;
+    if (key === accentFor) return;
+    accentFor = key;
+    if (!key) return showAccent(null);
+    void Library.coverAccent(key).then((a) => {
+      if (accentFor === key) showAccent(a.found ? a : null);
+    });
+  });
 
   /** Lists of the library leave out repeated copies of a song (kept between launches). */
   const hideDuplicates = signal(false);
@@ -143,6 +206,12 @@ export function createStore(player: Player, library: Library) {
     scan,
     notice,
     queue,
+    current,
+    upcoming,
+    playingFrom,
+    largeCover,
+    view,
+    queueOpen,
     volume,
     hideDuplicates,
     folders,
@@ -161,11 +230,24 @@ export function createStore(player: Player, library: Library) {
     /** Plays `list` from the track at `index`: the list becomes the queue. */
     play(list: LibraryTrack[], index: number) {
       queue.set(list);
+      playingFrom.set(sectionName());
       player.playQueue(
         list.map((t) => ({ path: t.path, title: t.title, artist: t.artist, duration: t.duration })),
         index,
       );
     },
+
+    /**
+     * Play and pause; with nothing loaded yet, plays the list on screen
+     * from its first track.
+     */
+    toggle() {
+      if (playerState().index >= 0) return player.toggle();
+      const list = section().kind === "settings" ? [] : tracks();
+      if (list.length) this.play(list, 0);
+    },
+    /** Whether `toggle` has something to play. */
+    canPlay: () => playerState().index >= 0 || (section().kind !== "settings" && tracks().length > 0),
 
     setHideDuplicates(hide: boolean) {
       hideDuplicates.set(hide);
@@ -183,7 +265,19 @@ export function createStore(player: Player, library: Library) {
       player.setRepeat(next[playerState().repeat]);
     },
 
-    toggleFavorite: (id: number) => run(() => library.toggleFavorite(id)),
+    async toggleFavorite(id: number) {
+      await run(() => library.toggleFavorite(id));
+      // The queue is the list as it was given: keep its hearts current.
+      queue.update((list) => list.map((t) => (t.id === id ? { ...t, favorite: !t.favorite } : t)));
+    },
+    removeUpcoming: (at: number) => player.removeUpcoming(at),
+    moveUpcoming: (from: number, to: number) => player.moveUpcoming(from, to),
+    clearUpcoming: () => player.clearUpcoming(),
+    /** Plays the track at `at` in `upcoming` now, keeping the rest after it. */
+    playUpcoming(at: number) {
+      for (let i = 0; i < at; i++) player.removeUpcoming(0);
+      player.next();
+    },
     addToPlaylist: (playlist: number, ids: number[]) => run(() => library.addToPlaylist(playlist, ids)),
     removeFromPlaylist: (playlist: number, position: number) => run(() => library.removeFromPlaylist(playlist, position)),
 

@@ -1,16 +1,13 @@
 // The tracks of a section: a virtualized list of rows, each with its
 // cover, title, artist, length, a favorite toggle and a menu.
-import { effect, List, reduceMotion, Text, untracked, View, type ListRef } from "nsh";
+import { computed, effect, List, reduceMotion, Text, untracked, View, type ListRef } from "nsh";
 import type { LibraryTrack } from "musico-nshm";
-import { Cover, IconButton, ListRow, Menu, MenuItem, MenuSeparator, Submenu } from "../ui";
+import { Cover, IconButton, PlayingBars, ListRow, Menu, MenuItem, MenuSeparator, Submenu } from "../ui";
 import { FAVORITES, type Store } from "../store";
 import { dialog } from "./dialogs";
 
 /** `m:ss`. */
-export function clock(seconds: number): string {
-  const s = Math.max(0, Math.floor(seconds));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
+import { clock } from "./format";
 
 /**
  * `tracks` as rows; pressing one plays the list from it. `playlist` is the
@@ -48,14 +45,29 @@ export function TrackList(props: { store: Store; tracks: LibraryTrack[]; playlis
       contentClass="px-3 pb-3"
       fadingEdgeLength={{ start: 12 }}
     >
-      {(track, index) => (
+      {(track, index) => {
+        // Only these change when a track starts or pauses, not on each tick.
+        const here = computed(() => store.playerState().path === track().path && store.playerState().status !== "stopped");
+        const active = computed(() => here() && store.playerState().status === "playing");
+        return (
         <ListRow
           title={track().title}
           subtitle={track().artist || undefined}
           label={`${track().title}${track().artist ? `, ${track().artist}` : ""}`}
           selected={store.playerState().path === track().path}
           onPress={() => store.play(props.tracks, index())}
-          leading={<Cover path={track().cover || undefined} size="row" />}
+          leading={
+            <View class="flex-row items-center gap-3">
+              <View class="w-6 items-end">
+                {here() ? (
+                  <PlayingBars active={active()} />
+                ) : (
+                  <Text class="text-xs tabular-nums text-muted-foreground">{index() + 1}</Text>
+                )}
+              </View>
+              <Cover path={track().cover || undefined} size="row" />
+            </View>
+          }
           trailing={
             <View class="flex-row items-center gap-1">
               <Text class="w-12 text-right text-xs tabular-nums text-muted-foreground">{clock(track().duration)}</Text>
@@ -83,6 +95,7 @@ export function TrackList(props: { store: Store; tracks: LibraryTrack[]; playlis
                     {(p) => <MenuItem label={p().name} onSelect={() => void store.addToPlaylist(p().id, [track().id])} />}
                   </Each>
                 </Submenu>
+                <MenuItem label="Detalhes…" icon="info" onSelect={() => dialog.set({ kind: "track-details", track: track() })} />
                 {props.playlist !== undefined && props.playlist !== FAVORITES ? (
                   <>
                     <MenuSeparator />
@@ -98,7 +111,8 @@ export function TrackList(props: { store: Store; tracks: LibraryTrack[]; playlis
             </View>
           }
         />
-      )}
+        );
+      }}
     </List>
   );
 }

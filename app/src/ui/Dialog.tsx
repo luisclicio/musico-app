@@ -6,16 +6,22 @@ import { Button } from "./Button";
 /**
  * A focused decision or a short form. `confirm` is the default commitment
  * (Return); `danger` makes it destructive. Escape and Cancel close it.
+ * Without `confirm` it only informs: one Close button, and `actions`
+ * beside it.
  */
 export function Dialog(props: {
   open: boolean;
   title: string;
   description?: string;
   children?: JSX.Element;
-  confirm: string;
+  confirm?: string;
   danger?: boolean;
   confirmDisabled?: boolean;
-  onConfirm: () => void;
+  onConfirm?: () => void;
+  /** Leading actions, for a dialog without `confirm`. */
+  actions?: JSX.Element;
+  /** A wider dialog, for content that needs it. */
+  wide?: boolean;
   onClose: () => void;
 }) {
   return (
@@ -28,22 +34,30 @@ export function Dialog(props: {
         if (!e.open) props.onClose();
       }}
       backdropClass="bg-(--scrim)"
-      class="m-auto w-96 max-w-full gap-4 rounded-(--radius-card) border border-border bg-popover p-5 shadow-xl"
+      class={`m-auto ${props.wide ? "w-[30rem]" : "w-96"} max-w-full gap-4 rounded-(--radius-card) border border-border bg-popover p-5 shadow-xl`}
     >
       <View class="gap-1">
         <Text class="text-base font-semibold text-popover-foreground">{props.title}</Text>
         {props.description ? <Text class="text-sm text-muted-foreground">{props.description}</Text> : null}
       </View>
       {props.children}
-      <View class="flex-row justify-end gap-2">
-        <Button label="Cancelar" variant="secondary" onPress={props.onClose} />
-        <Button
-          label={props.confirm}
-          variant={props.danger ? "danger" : "primary"}
-          disabled={props.confirmDisabled}
-          onPress={props.onConfirm}
-        />
-      </View>
+      {props.confirm ? (
+        <View class="flex-row justify-end gap-2">
+          <Button label="Cancelar" variant="secondary" onPress={props.onClose} />
+          <Button
+            label={props.confirm}
+            variant={props.danger ? "danger" : "primary"}
+            disabled={props.confirmDisabled}
+            onPress={() => props.onConfirm?.()}
+          />
+        </View>
+      ) : (
+        <View class="flex-row items-center gap-2">
+          {props.actions}
+          <View class="flex-1" />
+          <Button label="Fechar" variant="primary" onPress={props.onClose} />
+        </View>
+      )}
     </BaseDialog>
   );
 }

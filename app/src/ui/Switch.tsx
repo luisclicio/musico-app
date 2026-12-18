@@ -18,7 +18,7 @@ const spring = { stiffness: 504, damping: 38 };
  * A setting's row: its label and description, and the switch at the end.
  * `checked` is the value the app owns; the knob springs across.
  */
-export function SwitchRow(props: { label: string; description?: string; checked: boolean; onChange: (checked: boolean) => void }) {
+export function SwitchRow(props: { label: string; description?: string; checked: boolean; onChange: (checked: boolean) => void; divided?: boolean }) {
   const x = createAnimatedValue(props.checked ? travel : 0);
   let shown = props.checked;
   effect(() => {
@@ -29,7 +29,7 @@ export function SwitchRow(props: { label: string; description?: string; checked:
     else x.spring(on ? travel : 0, spring);
   });
   return (
-    <View class="flex-row items-center gap-4 px-3 py-2">
+    <View class={`flex-row items-center gap-4 px-4 py-3 ${props.divided ? "border-t border-border" : ""}`}>
       <View class="min-w-0 flex-1 gap-0.5">
         <Text class="text-sm text-foreground">{props.label}</Text>
         {props.description ? <Text class="text-xs text-muted-foreground">{props.description}</Text> : null}

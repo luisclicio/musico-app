@@ -1,72 +1,103 @@
-// Settings: the library's folders, and updating the library.
-import { platform, Scroll, Text, View } from "nsh";
-import { Button, IconButton, ListRow, IconSlot, SectionTitle, SwitchRow } from "../ui";
+// Settings, in two columns that stack in a narrow window: the library's
+// folders and lists, then the appearance and the window.
+import { platform, Scroll, View } from "nsh";
+import { Button, Group, IconButton, IconSlot, ListRow, Segmented, SettingRow, SwitchRow } from "../ui";
+import { coverAccent, scheme, setCoverAccent, setScheme, type SchemeChoice } from "../appearance";
 import { setTitleBarMode, titleBarMode } from "../window";
 import type { Store } from "../store";
 import { dialog } from "./dialogs";
+import { count } from "./format";
 
 export function Settings(props: { store: Store }) {
   const store = props.store;
   return (
     <Scroll class="flex-1" fadingEdgeLength={{ start: 12 }}>
-      <View class="max-w-2xl gap-6 px-3 pb-6">
-        <View class="gap-2">
-          <SectionTitle label="Pastas da biblioteca" />
-          <Text class="px-3 text-sm text-muted-foreground">
-            As músicas dessas pastas e das subpastas formam a biblioteca. Mudanças no disco entram sozinhas.
-          </Text>
-          <View class="gap-0.5">
-            <Each of={store.folders()} key={(f) => f.id}>
-              {(f) => (
-                <ListRow
-                  title={f().path}
-                  subtitle={`${f().tracks} ${f().tracks === 1 ? "faixa" : "faixas"}`}
-                  leading={<IconSlot name="folder" />}
-                  onPress={() => store.open({ kind: "folder", path: f().path })}
-                  trailing={
-                    <IconButton
-                      icon="trash-2"
-                      label={`Remover ${f().path}`}
-                      size="sm"
-                      onPress={() => dialog.set({ kind: "remove-folder", id: f().id, path: f().path })}
-                    />
-                  }
-                />
-              )}
-            </Each>
-          </View>
-          <View class="flex-row gap-2 px-3 pt-2">
-            <Button label="Adicionar pasta" icon="folder-plus" onPress={() => dialog.set({ kind: "add-folder" })} />
-            <Button
-              label="Atualizar biblioteca"
-              icon="refresh-cw"
-              variant="ghost"
-              busy={store.scan().scanning}
-              disabled={!store.folders().length}
-              onPress={() => void store.rescan()}
-            />
-          </View>
-        </View>
-        <View class="gap-1">
-          <SectionTitle label="Listas" />
-          <SwitchRow
-            label="Não mostrar músicas repetidas"
-            description="Cópias da mesma música (mesmo título, artista e duração) aparecem uma vez só; fica a que tem capa. Playlists e favoritas mostram tudo."
-            checked={store.hideDuplicates()}
-            onChange={(on) => store.setHideDuplicates(on)}
-          />
-        </View>
-        {platform.desktop ? (
-          <View class="gap-1">
-            <SectionTitle label="Janela" />
+      <View class="flex-row flex-wrap gap-8 px-6 pb-6">
+        <View class="min-w-72 flex-1 gap-8">
+          <Group
+            title="Pastas da biblioteca"
+            description="As músicas dessas pastas e das subpastas formam a biblioteca. Mudanças no disco entram sozinhas."
+          >
+            <View class="gap-0.5 p-1">
+              <Each of={store.folders()} key={(f) => f.id}>
+                {(f) => (
+                  <ListRow
+                    title={f().path}
+                    subtitle={count(f().tracks)}
+                    leading={<IconSlot name="folder" />}
+                    onPress={() => store.open({ kind: "folder", path: f().path })}
+                    trailing={
+                      <IconButton
+                        icon="trash-2"
+                        label={`Remover ${f().path}`}
+                        size="sm"
+                        onPress={() => dialog.set({ kind: "remove-folder", id: f().id, path: f().path })}
+                      />
+                    }
+                  />
+                )}
+              </Each>
+            </View>
+            <View class={`flex-row gap-2 px-4 py-3 ${store.folders().length ? "border-t border-border" : ""}`}>
+              <Button label="Adicionar pasta" icon="folder-plus" onPress={() => dialog.set({ kind: "add-folder" })} />
+              <Button
+                label="Atualizar biblioteca"
+                icon="refresh-cw"
+                variant="ghost"
+                busy={store.scan().scanning}
+                disabled={!store.folders().length}
+                onPress={() => void store.rescan()}
+              />
+            </View>
+          </Group>
+
+          <Group title="Listas">
             <SwitchRow
-              label="Usar a barra de título do Musico"
-              description="Desligado, a janela usa a barra de título do sistema."
-              checked={titleBarMode() === "app"}
-              onChange={(on) => setTitleBarMode(on ? "app" : "system")}
+              label="Não mostrar músicas repetidas"
+              description="Cópias da mesma música (mesmo título, artista e duração) aparecem uma vez só; fica a que tem capa. Playlists e favoritas mostram tudo."
+              checked={store.hideDuplicates()}
+              onChange={(on) => store.setHideDuplicates(on)}
             />
-          </View>
-        ) : null}
+          </Group>
+        </View>
+
+        <View class="min-w-72 flex-1 gap-8">
+          <Group title="Aparência">
+            <SettingRow
+              label="Tema"
+              control={
+                <Segmented<SchemeChoice>
+                  label="Tema"
+                  value={scheme()}
+                  options={[
+                    { value: "system", label: "Igual ao sistema", icon: "monitor" },
+                    { value: "dark", label: "Escuro", icon: "moon" },
+                    { value: "light", label: "Claro", icon: "sun" },
+                  ]}
+                  onChange={setScheme}
+                />
+              }
+            />
+            <SwitchRow
+              divided
+              label="Cor de destaque da capa"
+              description="Os controles assumem a cor da capa que está tocando."
+              checked={coverAccent()}
+              onChange={setCoverAccent}
+            />
+          </Group>
+
+          {platform.desktop ? (
+            <Group title="Janela">
+              <SwitchRow
+                label="Usar a barra de título do Musico"
+                description="Desligado, a janela usa a barra de título do sistema."
+                checked={titleBarMode() === "app"}
+                onChange={(on) => setTitleBarMode(on ? "app" : "system")}
+              />
+            </Group>
+          ) : null}
+        </View>
       </View>
     </Scroll>
   );

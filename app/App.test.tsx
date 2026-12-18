@@ -129,3 +129,75 @@ test("the title bar setting is kept between launches", async () => {
   expect(app.shows("label:Fechar")).toBe(false);
   expect(app.storage()["musico.window"]).toBe(JSON.stringify({ titleBar: "system" }));
 });
+
+test("the queue lists what comes next and can be changed", async () => {
+  const app = await open("./src/Demo.tsx", wide);
+  await app.press("label:Concreto e Flor, Os Paralelos");
+  await app.press("label:Fila");
+  await app.waitFor("text:4 faixas · 15 min");
+  await app.press("label:Tirar Janela Aberta da fila");
+  await app.waitFor("text:3 faixas · 11 min");
+  await app.press("label:Domingo Lento, Lívia Torres >> nth=1");
+  await app.waitFor("text:2 faixas · 8 min");
+  await app.press("text:Limpar");
+  await app.waitFor("text:Nada depois desta faixa.");
+});
+
+test("the now-playing page shows the track and goes back", async () => {
+  const app = await open("./src/Demo.tsx", wide);
+  await app.press("label:Maré Alta, Lívia Torres");
+  await app.press("label:Tocando agora");
+  await app.waitFor("text:Tocando de Todas as faixas");
+  await app.press("id:now-playing >> label:Favoritar");
+  await app.waitFor("id:now-playing >> label:Desfavoritar");
+  await app.press("label:Voltar à biblioteca");
+  await app.waitFor("id:now-playing", { state: "gone" });
+});
+
+test("the theme choice is kept between launches", async () => {
+  const app = await open("./src/Demo.tsx", wide);
+  await app.press("label:Configurações");
+  await app.press("label:Claro");
+  await app.waitFor("text:Aparência");
+  expect(JSON.parse(app.storage()["musico.appearance"])).toEqual({ scheme: "light", coverAccent: true });
+});
+
+test("a queued track dragged to the top plays next", async () => {
+  const app = await open("./src/Demo.tsx", wide);
+  await app.press("label:Avenida Sul, Os Paralelos");
+  await app.press("label:Fila");
+  await app.waitFor("text:6 faixas · 21 min");
+  // The queue's rows come after the library's: each label's second view.
+  const firstNext = () => {
+    const texts = app.texts();
+    return texts[texts.indexOf("Limpar") + 1];
+  };
+  expect(firstNext()).toBe("Café Frio");
+  await app.drag("label:Maré Alta, Lívia Torres >> nth=1", "label:Café Frio, Bruna Sato >> nth=1", { hold: 600 });
+  await app.wait(300);
+  await app.waitFor("text:Maré Alta");
+  expect(firstNext()).toBe("Maré Alta");
+});
+
+test("with nothing chosen, play plays the list on screen from the top", async () => {
+  const app = await open("./src/Demo.tsx", wide);
+  await app.press("label:Favoritas");
+  expect(app.enabled("label:Tocar")).toBe(false);
+  await app.press("label:Todas as faixas");
+  await app.press("label:Tocar");
+  await app.waitFor("label:Pausar");
+  await app.waitFor("text:Avenida Sul");
+  expect(app.texts().filter((t) => t === "Avenida Sul").length).toBe(2);
+});
+
+test("a track's menu shows its details", async () => {
+  const app = await open("./src/Demo.tsx", wide);
+  await app.press("label:Ações de Café Frio");
+  await app.press("label:Detalhes…");
+  await app.waitFor("text:Detalhes da faixa");
+  await app.waitFor("text:2:54");
+  // The demo's tracks have no files: what the library knows, and a note.
+  await app.waitFor("text:Não foi possível ler o arquivo.");
+  await app.press("label:Fechar");
+  await app.waitFor("text:Detalhes da faixa", { state: "gone" });
+});

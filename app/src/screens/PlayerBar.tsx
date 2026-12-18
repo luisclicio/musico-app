@@ -2,7 +2,7 @@
 import { signal, Text, View } from "nsh";
 import { Cover, FadeOnChange, IconButton, Slider } from "../ui";
 import type { Store } from "../store";
-import { clock } from "./TrackList";
+import { clock } from "./format";
 
 export function PlayerBar(props: { store: Store; compact: boolean }) {
   const store = props.store;
@@ -10,7 +10,7 @@ export function PlayerBar(props: { store: Store; compact: boolean }) {
   const volume = store.volume;
   /** While the seek thumb is dragged, the dragged position; the engine's otherwise. */
   const dragging = signal<number | null>(null);
-  const current = () => store.queue().find((t) => t.path === state().path);
+  const current = store.current;
   const playing = () => state().status === "playing";
   const idle = () => state().index < 0;
 
@@ -27,6 +27,16 @@ export function PlayerBar(props: { store: Store; compact: boolean }) {
           </Text>
         </View>
       </FadeOnChange>
+      {props.compact ? null : (
+        // Always there, disabled with nothing playing: the bar keeps its layout.
+        <IconButton
+          icon={current()?.favorite ? "heart-filled" : "heart"}
+          label={current()?.favorite ? "Desfavoritar" : "Favoritar"}
+          selected={current()?.favorite ?? false}
+          disabled={!current()}
+          onPress={() => current() && void store.toggleFavorite(current()!.id)}
+        />
+      )}
 
       <View class="flex-1 items-center gap-1">
         <View class="flex-row items-center gap-2">
@@ -45,8 +55,8 @@ export function PlayerBar(props: { store: Store; compact: boolean }) {
             variant="primary"
             round
             size="lg"
-            disabled={idle()}
-            onPress={() => store.player.toggle()}
+            disabled={!store.canPlay()}
+            onPress={() => store.toggle()}
           />
           <IconButton icon="skip-forward" label="Próxima" disabled={idle()} onPress={() => store.player.next()} />
           {props.compact ? null : (
@@ -85,6 +95,12 @@ export function PlayerBar(props: { store: Store; compact: boolean }) {
       {props.compact ? null : (
         <View class="w-64 flex-row items-center justify-end gap-2">
           <IconButton
+            icon="list-ordered"
+            label={store.queueOpen() ? "Fechar a fila" : "Fila"}
+            selected={store.queueOpen()}
+            onPress={() => store.queueOpen.update((open) => !open)}
+          />
+          <IconButton
             icon={volume() === 0 ? "volume-x" : volume() < 0.5 ? "volume-1" : "volume-2"}
             label={volume() === 0 ? "Ativar som" : "Silenciar"}
             onPress={() => {
@@ -98,6 +114,12 @@ export function PlayerBar(props: { store: Store; compact: boolean }) {
             max={1}
             step={0.01}
             onChange={(v) => store.setVolume(v)}
+          />
+          <IconButton
+            icon="maximize-2"
+            label="Tocando agora"
+            disabled={idle()}
+            onPress={() => store.view.set("now-playing")}
           />
         </View>
       )}

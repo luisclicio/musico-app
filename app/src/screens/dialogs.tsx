@@ -1,8 +1,9 @@
 // The library window's dialogs: naming a playlist, deleting one, adding and
 // removing a folder. One is open at a time; the store of dialogs says which.
-import { platform, signal } from "nsh";
-import { Library, Player } from "musico-nshm";
-import { Button, Dialog, TextField } from "../ui";
+import { Clipboard, platform, resource, signal, Text, View } from "nsh";
+import { Library, Player, type LibraryTrack, type TrackDetails } from "musico-nshm";
+import { Button, Cover, Dialog, TextField } from "../ui";
+import { clock } from "./format";
 import type { Store } from "../store";
 
 export type DialogRequest =
@@ -10,7 +11,8 @@ export type DialogRequest =
   | { kind: "rename-playlist"; id: number; name: string }
   | { kind: "delete-playlist"; id: number; name: string }
   | { kind: "add-folder" }
-  | { kind: "remove-folder"; id: number; path: string };
+  | { kind: "remove-folder"; id: number; path: string }
+  | { kind: "track-details"; track: LibraryTrack };
 
 /** Which dialog is open; `null` for none. */
 export const dialog = signal<DialogRequest | null>(null);
@@ -137,6 +139,13 @@ export function Dialogs(props: { store: Store }) {
         }}
       </If>
 
+      <If when={dialog()?.kind === "track-details"}>
+        {() => {
+          const d = dialog() as Extract<DialogRequest, { kind: "track-details" }>;
+          return <TrackDetailsDialog track={d.track} onClose={close} />;
+        }}
+      </If>
+
       <If when={dialog()?.kind === "remove-folder"}>
         {() => {
           const d = dialog() as Extract<DialogRequest, { kind: "remove-folder" }>;
@@ -157,5 +166,107 @@ export function Dialogs(props: { store: Store }) {
         }}
       </If>
     </>
+  );
+}
+
+/** `n` with Brazilian separators and up to `digits` decimals. */
+const number = (n: number, digits = 0) => n.toLocaleString("pt-BR", { maximumFractionDigits: digits });
+
+/** A file size in KB, MB or GB. */
+function size(bytes: number) {
+  if (bytes >= 1e9) return `${number(bytes / 1e9, 2)} GB`;
+  if (bytes >= 1e6) return `${number(bytes / 1e6, 1)} MB`;
+  return `${number(Math.max(1, Math.round(bytes / 1e3)))} KB`;
+}
+
+/** The stream's format in one line: `FLAC · 44,1 kHz · 16 bits · Estéreo`. */
+function stream(d: TrackDetails) {
+  const parts = [d.format];
+  if (d.sampleRate) parts.push(`${number(d.sampleRate / 1000, 1)} kHz`);
+  if (d.bits) parts.push(`${d.bits} bits`);
+  if (d.channels) parts.push(d.channels === 1 ? "Mono" : d.channels === 2 ? "Estéreo" : `${d.channels} canais`);
+  return parts.filter(Boolean).join(" · ");
+}
+
+/** One label and value of the details; nothing when the file does not say. */
+function Field(props: { label: string; value: string }) {
+  return props.value ? (
+    <View class="flex-row gap-4 py-1">
+      <Text class="w-24 shrink-0 text-sm text-muted-foreground">{props.label}</Text>
+      <Text class="min-w-0 flex-1 text-sm text-popover-foreground">
+        {props.value}
+      </Text>
+    </View>
+  ) : null;
+}
+
+/** What the library and the file say about `track`. */
+function TrackDetailsDialog(props: { track: LibraryTrack; onClose: () => void }) {
+  const t = props.track;
+  const details = resource(() => Library.trackDetails(t.path));
+  const d = () => details() ?? undefined;
+  const copied = signal(false);
+  const failure = signal("");
+  const folder = t.path.slice(0, t.path.lastIndexOf("/")) || "/";
+  return (
+    <Dialog
+      open
+      wide
+      title="Detalhes da faixa"
+      onClose={props.onClose}
+      actions={
+        <>
+          {platform.desktop ? (
+            <Button
+              label="Mostrar na pasta"
+              icon="folder-open"
+              variant="secondary"
+              onPress={async () => {
+                try {
+                  await Library.revealFile(t.path);
+                  failure.set("");
+                } catch (e) {
+                  failure.set(`Não foi possível abrir o gerenciador de arquivos: ${String(e)}`);
+                }
+              }}
+            />
+          ) : null}
+          <Button
+            label={copied() ? "Copiado" : "Copiar caminho"}
+            icon={copied() ? "check" : "copy"}
+            variant="ghost"
+            onPress={async () => {
+              await Clipboard.writeText(t.path);
+              copied.set(true);
+            }}
+          />
+        </>
+      }
+    >
+      <View class="flex-row items-center gap-3">
+        <Cover path={t.cover || undefined} size={56} />
+        <View class="min-w-0 flex-1">
+          <Text class="text-base font-medium text-popover-foreground">
+            {t.title}
+          </Text>
+          {t.artist ? <Text class="text-sm text-muted-foreground">{t.artist}</Text> : null}
+        </View>
+      </View>
+      <View>
+        <Field label="Álbum" value={d()?.album ?? ""} />
+        <Field label="Ano" value={d()?.year ?? ""} />
+        <Field label="Gênero" value={d()?.genre ?? ""} />
+        <Field label="Duração" value={clock(t.duration)} />
+        <Field label="Formato" value={d()?.found ? stream(d()!) : ""} />
+        <Field label="Bitrate" value={d()?.bitrate ? `${number(d()!.bitrate)} kbit/s` : ""} />
+        <Field label="Tamanho" value={d()?.size ? size(d()!.size) : ""} />
+        <Field label="Pasta" value={folder} />
+        <Field label="Arquivo" value={t.path.slice(folder.length + 1)} />
+        {details.loading() ? null : d()?.found ? null : (
+          <Text class="pt-2 text-sm text-muted-foreground">Não foi possível ler o arquivo.</Text>
+        )}
+        {failure() ? <Text class="pt-2 text-sm text-destructive">{failure()}</Text> : null}
+      </View>
+    </Dialog>
   );
 }

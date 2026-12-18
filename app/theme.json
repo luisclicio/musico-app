@@ -52,7 +52,8 @@
       "scrollbar-thumb-hover": "color-mix(in srgb, var(--muted-foreground) 80%, var(--background))",
       "destructive-tint": "color-mix(in srgb, var(--destructive) 10%, transparent)",
       "brand-tint": "color-mix(in srgb, #8cc01d 16%, transparent)",
-      "player": "#ffffff"
+      "player": "#ffffff",
+      "stage": "#eef0e6"
     },
     "dark": {
       "background": "#16191f",
@@ -98,7 +99,8 @@
       "scrollbar-thumb-hover": "color-mix(in srgb, var(--muted-foreground) 80%, var(--background))",
       "destructive-tint": "color-mix(in srgb, var(--destructive) 16%, transparent)",
       "brand-tint": "color-mix(in srgb, var(--brand) 14%, transparent)",
-      "player": "#1b1e24"
+      "player": "#1b1e24",
+      "stage": "#1b1f17"
     }
   }
 }

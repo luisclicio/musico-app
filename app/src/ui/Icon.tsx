@@ -40,6 +40,14 @@ import x from "./icons/x.svg";
 import minus from "./icons/minus.svg";
 import square from "./icons/square.svg";
 import copy from "./icons/copy.svg";
+import info from "./icons/info.svg";
+import monitor from "./icons/monitor.svg";
+import moon from "./icons/moon.svg";
+import sun from "./icons/sun.svg";
+import gripVertical from "./icons/grip-vertical.svg";
+import listStart from "./icons/list-start.svg";
+import chevronUp from "./icons/chevron-up.svg";
+import maximize2 from "./icons/maximize-2.svg";
 
 const icons = {
   "check": check,
@@ -81,6 +89,14 @@ const icons = {
   "minus": minus,
   "square": square,
   "copy": copy,
+  "info": info,
+  "monitor": monitor,
+  "moon": moon,
+  "sun": sun,
+  "grip-vertical": gripVertical,
+  "list-start": listStart,
+  "chevron-up": chevronUp,
+  "maximize-2": maximize2,
 };
 
 export type IconName = keyof typeof icons;

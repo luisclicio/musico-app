@@ -58,6 +58,9 @@ nsh Design Guides (`.claude/skills/nsh-design-guides`).
 | Shuffle and repeat toggled | The icon tints `brand` and takes the selected fill, `instant`; repeat ↔ repeat-one swaps its glyph, `base` | instant |
 | Switch toggled (Settings) | The knob springs across (stiffness 504, damping 38) and the track fills `primary`, `fast`; with reduced motion it changes in place | instant |
 | Window button hovered (own title bar) | A `hover` wash, `destructive-tint` on close, `instant` | instant |
+| Row of the playing track | Three bars rise and fall (`scaleY` 0.35 ↔ 1, 460–620 ms, alternate, infinite); paused they rest low, `fast` | rest |
+| Cover accent changes | `setTheme` swaps `primary`, `brand`, `brand-tint` and `stage` at once, with the bar's cover fade (`base`) | instant |
+| Queue panel opens / closes | Slides in from the trailing edge with a fade (`Reveal`, 32 pt, `base`, ease-out); out `fast`, ease-in, then unmounts | instant |
 | Favorite toggled | The heart swaps outline ↔ filled, `base` | instant |
 | Current section in the sidebar | The selected fill moves to the new item; each item's fill fades, `instant` | instant |
 | Section changes (all, favorites, a playlist, a folder) | The list cross-fades, `base` | instant |
@@ -73,6 +76,15 @@ nsh Design Guides (`.claude/skills/nsh-design-guides`).
 | Seek and volume drag | The thumb follows the pointer 1:1; with a pointer it fades in on hover, `instant` | the thumb shows at once |
 | Window narrows below `md` | The sidebar collapses to icons; `LayoutAnimation` only when the user resizes | jumps |
 | Empty and first-run states | Fade in with the list, `base` | instant |
+
+### Now playing (`src/screens/NowPlaying.tsx`)
+
+| Change | Motion | Reduced motion |
+|---|---|---|
+| Page opens / closes (Tocando agora, Esc, chevron) | Rises 24 pt over the library as it fades in (`Reveal`, `base`, ease-out); sinks and fades out `fast`. The library stays mounted underneath, its scroll kept | instant |
+| Track changes | The large cover cross-fades (`FadeOnChange`, `base`) | instant |
+| Play ↔ pause, shuffle, repeat | As in the player bar (`SwapIcon`, `base`) | instant |
+| Window narrower than 900 pt | "A seguir" drops; the cover column centers | instant |
 
 ### Components gallery (`src/Gallery.tsx`)
 
