@@ -9,4 +9,4 @@ pub mod library;
 pub mod playback;
 
 pub use engine::Engine;
-pub use playback::{Command, State, Status, Track};
+pub use playback::{Command, Repeat, State, Status, Track};

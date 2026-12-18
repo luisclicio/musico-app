@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use musico_core::{
-    Command, Engine, State, Status, Track, audio,
+    Command, Engine, Repeat, State, Status, Track, audio,
     backend::{AnyBackend, Clock},
 };
 use nsh_core::prelude::*;
@@ -16,6 +16,16 @@ pub enum PlayerStatus {
     Stopped,
     Playing,
     Paused,
+}
+
+/// What happens at the end of a track: `off` stops after the last one,
+/// `all` starts the queue over, `one` plays the current track again.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PropEnum)]
+pub enum RepeatMode {
+    #[default]
+    Off,
+    All,
+    One,
 }
 
 /// The player's state, as TSX gets it.
@@ -34,6 +44,9 @@ pub struct PlayerState {
     pub duration: f64,
     /// Why the last track could not play, or an empty string.
     pub error: String,
+    /// The queue plays in a random order.
+    pub shuffle: bool,
+    pub repeat: RepeatMode,
 }
 
 impl From<&State> for PlayerState {
@@ -51,6 +64,12 @@ impl From<&State> for PlayerState {
             position: s.position.as_secs_f64(),
             duration: s.duration.as_secs_f64(),
             error: s.error.clone().unwrap_or_default(),
+            shuffle: s.shuffle,
+            repeat: match s.repeat {
+                Repeat::Off => RepeatMode::Off,
+                Repeat::All => RepeatMode::All,
+                Repeat::One => RepeatMode::One,
+            },
         }
     }
 }
@@ -116,6 +135,20 @@ impl Player {
             .map(|t| Track::new(t.path, &t.title, &t.artist, Duration::from_secs_f64(t.duration.max(0.0))))
             .collect();
         self.engine.send(Command::PlayQueue { tracks, start: start as usize });
+    }
+
+    /// Plays the queue in a random order, or back in its own order.
+    pub fn set_shuffle(&self, on: bool) {
+        self.engine.send(Command::SetShuffle(on));
+    }
+
+    /// What happens at the end of a track.
+    pub fn set_repeat(&self, mode: RepeatMode) {
+        self.engine.send(Command::SetRepeat(match mode {
+            RepeatMode::Off => Repeat::Off,
+            RepeatMode::All => Repeat::All,
+            RepeatMode::One => Repeat::One,
+        }));
     }
 
     /// From 0 (silent) to 1.

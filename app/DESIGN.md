@@ -55,6 +55,7 @@ nsh Design Guides (`.claude/skills/nsh-design-guides`).
 | Button and icon button: press | Scale 0.97 (icon buttons 0.95), `fast`, settle; the wash deepens | the wash only |
 | Row: press | The background deepens to `accent`; rows never scale | same |
 | Play ↔ pause | Glyph swap: the old icon shrinks and fades, the new one grows in, `base` | instant |
+| Shuffle and repeat toggled | The icon tints `brand` and takes the selected fill, `instant`; repeat ↔ repeat-one swaps its glyph, `base` | instant |
 | Favorite toggled | The heart swaps outline ↔ filled, `base` | instant |
 | Current section in the sidebar | The selected fill moves to the new item; each item's fill fades, `instant` | instant |
 | Section changes (all, favorites, a playlist, a folder) | The list cross-fades, `base` | instant |

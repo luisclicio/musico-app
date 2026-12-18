@@ -28,6 +28,18 @@ pub enum Status {
     Paused,
 }
 
+/// What happens at the end of a track.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Repeat {
+    /// Stop after the last track.
+    #[default]
+    Off,
+    /// Start the queue over after the last track.
+    All,
+    /// Play the current track again (skipping still moves on).
+    One,
+}
+
 /// What the player looks like after a change: what UIs draw.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct State {
@@ -42,6 +54,8 @@ pub struct State {
     pub duration: Duration,
     /// Why the last track could not play.
     pub error: Option<String>,
+    pub shuffle: bool,
+    pub repeat: Repeat,
 }
 
 /// What a UI asks of the player.
@@ -55,6 +69,9 @@ pub enum Command {
     Seek(Duration),
     /// Replaces the queue and plays its track at `start`.
     PlayQueue { tracks: Vec<Track>, start: usize },
+    /// Plays the queue in a random order (the current track stays current).
+    SetShuffle(bool),
+    SetRepeat(Repeat),
 }
 
 /// What the audio backend must do after a change of state.
@@ -66,6 +83,8 @@ pub enum Effect {
     Pause,
     Resume,
     Stop,
+    /// Only the upcoming track changed: tell the backend, which may splice it.
+    Upcoming,
 }
 
 /// `Previous` restarts the track instead of going back once past this point.
@@ -74,12 +93,17 @@ pub const RESTART_AFTER: Duration = Duration::from_secs(3);
 #[derive(Debug, Default)]
 pub struct Playback {
     queue: Vec<Track>,
+    /// The play order: indexes into `queue`, shuffled or not.
+    order: Vec<usize>,
+    /// Where the current track is in `order`.
+    at: usize,
     state: State,
 }
 
 impl Playback {
     pub fn new(queue: Vec<Track>) -> Self {
-        Self { queue, state: State::default() }
+        let order = (0..queue.len()).collect();
+        Self { queue, order, at: 0, state: State::default() }
     }
 
     pub fn state(&self) -> &State {
@@ -93,7 +117,36 @@ impl Playback {
 
     /// The track after the current one, which the backend may splice in.
     pub fn upcoming(&self) -> Option<&Track> {
-        self.state.index.and_then(|i| self.queue.get(i + 1))
+        self.state.index?;
+        self.after(false).map(|at| &self.queue[self.order[at]])
+    }
+
+    /// Where in `order` play goes after the current track: by itself at its
+    /// end (`manual` false, where Repeat One plays it again), or by Next.
+    fn after(&self, manual: bool) -> Option<usize> {
+        if self.order.is_empty() {
+            return None;
+        }
+        match self.state.repeat {
+            Repeat::One if !manual => Some(self.at),
+            _ if self.at + 1 < self.order.len() => Some(self.at + 1),
+            Repeat::Off => None,
+            _ => Some(0),
+        }
+    }
+
+    /// A new play order for the queue, starting at the queue's track `first`.
+    fn reorder(&mut self, first: usize) {
+        let n = self.queue.len();
+        if self.state.shuffle {
+            let mut rest: Vec<usize> = (0..n).filter(|&i| i != first).collect();
+            fastrand::shuffle(&mut rest);
+            self.order = std::iter::once(first).chain(rest).collect();
+            self.at = 0;
+        } else {
+            self.order = (0..n).collect();
+            self.at = first;
+        }
     }
 
     pub fn apply(&mut self, command: Command) -> Effect {
@@ -113,15 +166,51 @@ impl Playback {
                     self.play()
                 }
             }
-            Command::Next => self.skip(1),
-            Command::Previous => {
-                let Some(i) = self.state.index else { return Effect::None };
-                if self.state.position > RESTART_AFTER || i == 0 {
-                    self.state.position = Duration::ZERO;
-                    Effect::Load
-                } else {
-                    self.skip(-1)
+            Command::Next => {
+                if self.state.index.is_none() {
+                    return Effect::None;
                 }
+                match self.after(true) {
+                    Some(at) => self.go(at),
+                    None => Effect::None,
+                }
+            }
+            Command::Previous => {
+                if self.state.index.is_none() {
+                    return Effect::None;
+                }
+                let before = if self.at > 0 {
+                    Some(self.at - 1)
+                } else if self.state.repeat == Repeat::Off {
+                    None
+                } else {
+                    Some(self.order.len() - 1)
+                };
+                match before {
+                    Some(at) if self.state.position <= RESTART_AFTER => self.go(at),
+                    _ => {
+                        self.state.position = Duration::ZERO;
+                        Effect::Load
+                    }
+                }
+            }
+            Command::SetShuffle(on) => {
+                if self.state.shuffle == on {
+                    return Effect::None;
+                }
+                self.state.shuffle = on;
+                let current = self.state.index.unwrap_or(0);
+                if !self.queue.is_empty() {
+                    self.reorder(current);
+                }
+                Effect::Upcoming
+            }
+            Command::SetRepeat(repeat) => {
+                if self.state.repeat == repeat {
+                    return Effect::None;
+                }
+                self.state.repeat = repeat;
+                Effect::Upcoming
             }
             Command::Seek(to) => {
                 if self.state.index.is_none() {
@@ -135,6 +224,7 @@ impl Playback {
                     return Effect::None;
                 }
                 self.queue = tracks;
+                self.reorder(start);
                 self.load(start, Status::Playing);
                 Effect::Load
             }
@@ -151,19 +241,22 @@ impl Playback {
     /// The current track ended. With `spliced`, the backend already plays the
     /// next one (gapless); otherwise the effect says what to do.
     pub fn track_ended(&mut self, spliced: bool) -> Effect {
-        let next = self.state.index.map_or(0, |i| i + 1);
-        if next < self.queue.len() {
-            self.load(next, self.state.status);
-            if spliced { Effect::None } else { Effect::Load }
-        } else {
-            self.state = State::default();
-            Effect::Stop
+        match self.after(false) {
+            Some(at) => {
+                self.at = at;
+                self.load(self.order[at], self.state.status);
+                if spliced { Effect::None } else { Effect::Load }
+            }
+            None => {
+                self.state = State { shuffle: self.state.shuffle, repeat: self.state.repeat, ..State::default() };
+                Effect::Stop
+            }
         }
     }
 
     /// The backend could not play the current track: stop and say why.
     pub fn fail(&mut self, error: String) {
-        self.state = State { error: Some(error), ..State::default() };
+        self.state = State { error: Some(error), shuffle: self.state.shuffle, repeat: self.state.repeat, ..State::default() };
     }
 
     fn play(&mut self) -> Effect {
@@ -175,19 +268,20 @@ impl Playback {
             }
             _ if self.queue.is_empty() => Effect::None,
             _ => {
-                self.load(self.state.index.unwrap_or(0), Status::Playing);
+                let start = self.state.index.unwrap_or(self.order.first().copied().unwrap_or(0));
+                if self.state.index.is_none() {
+                    self.reorder(start);
+                }
+                self.load(start, Status::Playing);
                 Effect::Load
             }
         }
     }
 
-    fn skip(&mut self, by: isize) -> Effect {
-        let Some(i) = self.state.index else { return Effect::None };
-        let target = i as isize + by;
-        if target < 0 || target as usize >= self.queue.len() {
-            return Effect::None;
-        }
-        self.load(target as usize, self.state.status);
+    /// Makes the track at `at` in the play order current.
+    fn go(&mut self, at: usize) -> Effect {
+        self.at = at;
+        self.load(self.order[at], self.state.status);
         Effect::Load
     }
 
@@ -202,6 +296,8 @@ impl Playback {
             position: Duration::ZERO,
             duration: track.duration,
             error: None,
+            shuffle: self.state.shuffle,
+            repeat: self.state.repeat,
         };
     }
 }
@@ -286,5 +382,63 @@ mod tests {
         assert_eq!(p.apply(Command::Play), Effect::None);
         assert_eq!(p.apply(Command::PlayQueue { tracks: queue(), start: 1 }), Effect::Load);
         assert_eq!(p.state().title, "B");
+    }
+
+    fn many(n: usize) -> Vec<Track> {
+        (0..n).map(|i| Track::new(format!("{i}.flac"), &i.to_string(), "x", Duration::from_secs(10))).collect()
+    }
+
+    fn titles_played(p: &mut Playback, n: usize) -> Vec<String> {
+        let mut out = vec![p.state().title.clone()];
+        for _ in 1..n {
+            p.track_ended(false);
+            out.push(p.state().title.clone());
+        }
+        out
+    }
+
+    #[test]
+    fn repeat_all_starts_over_and_repeat_one_plays_again() {
+        let mut p = Playback::new(queue());
+        p.apply(Command::Play);
+        assert_eq!(p.apply(Command::SetRepeat(Repeat::All)), Effect::Upcoming);
+        assert_eq!(titles_played(&mut p, 4), ["A", "B", "A", "B"]);
+        p.apply(Command::SetRepeat(Repeat::One));
+        assert_eq!(p.upcoming().unwrap().title, "B");
+        assert_eq!(titles_played(&mut p, 3), ["B", "B", "B"]);
+        p.apply(Command::Next);
+        assert_eq!(p.state().title, "A", "Next still moves on");
+        p.apply(Command::Previous);
+        assert_eq!(p.state().title, "B", "Previous wraps around");
+    }
+
+    #[test]
+    fn shuffle_plays_every_track_once_starting_with_the_current() {
+        let mut p = Playback::new(many(20));
+        p.apply(Command::PlayQueue { tracks: many(20), start: 7 });
+        p.apply(Command::SetShuffle(true));
+        assert_eq!(p.state().title, "7", "the current track stays");
+        let mut played = titles_played(&mut p, 20);
+        assert_ne!(played, (7..20).chain(0..7).map(|i| i.to_string()).collect::<Vec<_>>(), "not the plain order");
+        p.track_ended(false);
+        assert_eq!(p.state().status, Status::Stopped, "ends after every track once");
+        assert!(p.state().shuffle, "the mode survives the stop");
+        played.sort();
+        let mut all: Vec<String> = (0..20).map(|i| i.to_string()).collect();
+        all.sort();
+        assert_eq!(played, all);
+    }
+
+    #[test]
+    fn turning_shuffle_off_goes_on_in_order_from_the_current_track() {
+        let mut p = Playback::new(many(10));
+        p.apply(Command::PlayQueue { tracks: many(10), start: 0 });
+        p.apply(Command::SetShuffle(true));
+        p.apply(Command::Next);
+        let current: usize = p.state().title.parse().unwrap();
+        p.apply(Command::SetShuffle(false));
+        if current + 1 < 10 {
+            assert_eq!(p.upcoming().unwrap().title, (current + 1).to_string());
+        }
     }
 }

@@ -94,6 +94,7 @@ fn perform(backend: &mut impl Backend, playback: &Playback, effect: Effect) {
         Effect::Pause => backend.pause(),
         Effect::Resume => backend.resume(),
         Effect::Stop => backend.stop(),
+        Effect::Upcoming => backend.set_upcoming(playback.upcoming()),
     }
 }
 

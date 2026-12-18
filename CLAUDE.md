@@ -9,7 +9,7 @@ Musico is a simple, modern music player built with Native Shell (https://nsh.dev
 So far there is a real playback engine, the SQLite library and the library window (desktop GUI). There is no TUI layout, daemon, tray or MPRIS yet.
 
 - `crates/musico-core`:
-  - `playback.rs`: pure rules. `apply(Command)` returns an `Effect` (Load/Pause/Resume/Stop) that the backend must carry out.
+  - `playback.rs`: pure rules. `apply(Command)` returns an `Effect` (Load/Pause/Resume/Stop/Upcoming) that the backend must carry out. Shuffle is a play `order` over the queue (`at` is the position in it; `index` stays the queue index); `Repeat::One` replays only at a track's natural end, Next still moves on.
   - `engine.rs`: a thread that applies commands, polls the backend and sends every changed `State` to a sink.
   - `backend.rs`: the `Backend` trait, `Clock` (a silent fake used by tests and `Player.demo()`) and `AnyBackend`.
   - `audio/`: symphonia decoding (`probe`, `Decoder`, which outputs stereo f32 and seeks accurately) and cpal `Output`. Opus comes from `symphonia-adapter-libopus` (libopus bundled, built with CMake), registered in `decoder::codecs()`; always decode through that registry, never `symphonia::default::get_codecs()`.

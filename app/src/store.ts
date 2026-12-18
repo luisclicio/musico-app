@@ -2,8 +2,8 @@
 // player's state and the scan's progress. Rust owns the library and the
 // player; this side owns what is on screen and asks again when the library
 // says it changed.
-import { batch, resource, signal } from "nsh";
-import type { Library, LibraryChange, LibraryFolder, LibraryPlaylist, LibraryTrack, Player, PlayerState } from "musico-nshm";
+import { batch, effect, resource, signal, Storage } from "nsh";
+import type { Library, LibraryChange, LibraryFolder, LibraryPlaylist, LibraryTrack, Player, PlayerState, RepeatMode } from "musico-nshm";
 
 /** What the main area shows. */
 export type Section =
@@ -23,6 +23,15 @@ export function sameSection(a: Section, b: Section): boolean {
 }
 
 export type Store = ReturnType<typeof createStore>;
+
+/** What the player keeps between launches. */
+interface Preferences {
+  volume: number;
+  shuffle: boolean;
+  repeat: RepeatMode;
+}
+
+const PREFERENCES = "musico.player";
 
 export function createStore(player: Player, library: Library) {
   const section = signal<Section>({ kind: "all" });
@@ -46,6 +55,30 @@ export function createStore(player: Player, library: Library) {
   });
   void player.listen();
   void library.listen();
+
+  /** The volume, from 0 to 1; with shuffle and repeat, kept between launches. */
+  const volume = signal(1);
+  let loaded = false;
+  void Storage.getItem(PREFERENCES).then((saved) => {
+    const prefs: Partial<Preferences> = saved ? JSON.parse(saved) : {};
+    batch(() => {
+      if (typeof prefs.volume === "number") volume.set(prefs.volume);
+      player.setVolume(volume());
+      if (prefs.shuffle) player.setShuffle(true);
+      if (prefs.repeat && prefs.repeat !== "off") player.setRepeat(prefs.repeat);
+    });
+    loaded = true;
+  });
+  // The player's state ticks several times a second: write only what changed.
+  let saved = "";
+  effect(() => {
+    const prefs: Preferences = { volume: volume(), shuffle: playerState().shuffle, repeat: playerState().repeat };
+    const json = JSON.stringify(prefs);
+    if (loaded && json !== saved) {
+      saved = json;
+      void Storage.setItem(PREFERENCES, json);
+    }
+  });
 
   const folders = resource(version, () => library.folders(), { initialValue: [] as LibraryFolder[] });
   const playlists = resource(version, () => library.playlists(), { initialValue: [] as LibraryPlaylist[] });
@@ -100,6 +133,7 @@ export function createStore(player: Player, library: Library) {
     scan,
     notice,
     queue,
+    volume,
     folders,
     playlists,
     allCount,
@@ -120,6 +154,17 @@ export function createStore(player: Player, library: Library) {
         list.map((t) => ({ path: t.path, title: t.title, artist: t.artist, duration: t.duration })),
         index,
       );
+    },
+
+    setVolume(v: number) {
+      volume.set(v);
+      player.setVolume(v);
+    },
+    toggleShuffle: () => player.setShuffle(!playerState().shuffle),
+    /** Off → all → one → off. */
+    cycleRepeat() {
+      const next: Record<RepeatMode, RepeatMode> = { off: "all", all: "one", one: "off" };
+      player.setRepeat(next[playerState().repeat]);
     },
 
     toggleFavorite: (id: number) => run(() => library.toggleFavorite(id)),

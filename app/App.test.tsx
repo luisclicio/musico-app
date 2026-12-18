@@ -90,3 +90,20 @@ test("a narrow window keeps the sidebar's icons", async () => {
   await app.press("label:Favoritas");
   await app.waitFor("text:Nenhuma favorita ainda");
 });
+
+test("shuffle and repeat show their state and survive a restart", async () => {
+  const app = await open("./src/Demo.tsx", wide);
+  await app.press("label:Maré Alta, Lívia Torres");
+  await app.press("label:Aleatório");
+  await app.waitFor("label:Desligar aleatório");
+  await app.press("label:Repetir tudo");
+  await app.waitFor("label:Repetir esta faixa");
+  await app.press("label:Repetir esta faixa");
+  await app.waitFor("label:Não repetir");
+  const saved = app.storage();
+  expect(JSON.parse(saved["musico.player"])).toEqual({ volume: 1, shuffle: true, repeat: "one" });
+
+  const again = await open("./src/Demo.tsx", { ...wide, storage: saved });
+  await again.waitFor("label:Desligar aleatório");
+  await again.waitFor("label:Não repetir");
+});

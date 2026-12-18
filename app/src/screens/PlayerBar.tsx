@@ -7,7 +7,7 @@ import { clock } from "./TrackList";
 export function PlayerBar(props: { store: Store; compact: boolean }) {
   const store = props.store;
   const state = store.playerState;
-  const volume = signal(1);
+  const volume = store.volume;
   /** While the seek thumb is dragged, the dragged position; the engine's otherwise. */
   const dragging = signal<number | null>(null);
   const current = () => store.queue().find((t) => t.path === state().path);
@@ -30,6 +30,14 @@ export function PlayerBar(props: { store: Store; compact: boolean }) {
 
       <View class="flex-1 items-center gap-1">
         <View class="flex-row items-center gap-2">
+          {props.compact ? null : (
+            <IconButton
+              icon="shuffle"
+              label={state().shuffle ? "Desligar aleatório" : "Aleatório"}
+              selected={state().shuffle}
+              onPress={() => store.toggleShuffle()}
+            />
+          )}
           <IconButton icon="skip-back" label="Anterior" disabled={idle()} onPress={() => store.player.previous()} />
           <IconButton
             icon={playing() ? "pause-filled" : "play-filled"}
@@ -41,6 +49,14 @@ export function PlayerBar(props: { store: Store; compact: boolean }) {
             onPress={() => store.player.toggle()}
           />
           <IconButton icon="skip-forward" label="Próxima" disabled={idle()} onPress={() => store.player.next()} />
+          {props.compact ? null : (
+            <IconButton
+              icon={state().repeat === "one" ? "repeat-1" : "repeat"}
+              label={state().repeat === "off" ? "Repetir tudo" : state().repeat === "all" ? "Repetir esta faixa" : "Não repetir"}
+              selected={state().repeat !== "off"}
+              onPress={() => store.cycleRepeat()}
+            />
+          )}
         </View>
         {props.compact ? null : (
           <View class="w-full max-w-xl flex-row items-center gap-2">
@@ -72,9 +88,7 @@ export function PlayerBar(props: { store: Store; compact: boolean }) {
             icon={volume() === 0 ? "volume-x" : volume() < 0.5 ? "volume-1" : "volume-2"}
             label={volume() === 0 ? "Ativar som" : "Silenciar"}
             onPress={() => {
-              const next = volume() === 0 ? 1 : 0;
-              volume.set(next);
-              store.player.setVolume(next);
+              store.setVolume(volume() === 0 ? 1 : 0);
             }}
           />
           <Slider
@@ -83,10 +97,7 @@ export function PlayerBar(props: { store: Store; compact: boolean }) {
             value={volume()}
             max={1}
             step={0.01}
-            onChange={(v) => {
-              volume.set(v);
-              store.player.setVolume(v);
-            }}
+            onChange={(v) => store.setVolume(v)}
           />
         </View>
       )}
