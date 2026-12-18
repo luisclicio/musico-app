@@ -3,7 +3,8 @@
 //! `musico_core::daemon` for the protocol.
 //!
 //! `musicod [--socket PATH] [--silent]`: `--silent` plays on a clock instead
-//! of the sound card (tests, trying the protocol).
+//! of the sound card (tests, trying the protocol). It exits after 5 minutes
+//! with no client and nothing playing.
 
 use std::{path::PathBuf, process::ExitCode};
 
@@ -38,6 +39,7 @@ fn main() -> ExitCode {
         listener,
         move || if silent { AnyBackend::Clock(Clock::default()) } else { AnyBackend::Output(audio::Output::default()) },
         true,
+        daemon::IDLE_EXIT,
     );
     ExitCode::SUCCESS
 }

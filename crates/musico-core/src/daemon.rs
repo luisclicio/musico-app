@@ -58,6 +58,8 @@ pub fn bind(path: &Path) -> io::Result<UnixListener> {
 #[derive(Default)]
 struct Shared {
     clients: Vec<UnixStream>,
+    /// Connections whose requests are still read (a client that only sends counts).
+    connected: usize,
     state: Option<State>,
     queue: Vec<Track>,
 }
@@ -76,10 +78,15 @@ impl Shared {
     }
 }
 
-/// Serves clients on `listener` until one asks to shut down. `backend` is
-/// made on the engine's thread, as `Engine::spawn` does; `mpris` publishes
-/// the player on the session bus (the real daemon, not tests).
-pub fn serve<B, F>(listener: UnixListener, backend: F, mpris: bool)
+/// How long `musicod` waits with no client and nothing playing before it
+/// exits: a window opened again soon finds the same player.
+pub const IDLE_EXIT: Duration = Duration::from_secs(5 * 60);
+
+/// Serves clients on `listener` until one asks to shut down, or until it has
+/// had no client and nothing playing for `idle`. `backend` is made on the
+/// engine's thread, as `Engine::spawn` does; `mpris` publishes the player on
+/// the session bus (the real daemon, not tests).
+pub fn serve<B, F>(listener: UnixListener, backend: F, mpris: bool, idle: Duration)
 where
     B: Backend,
     F: FnOnce() -> B + Send + 'static,
@@ -125,12 +132,33 @@ where
                 if w.write_all(&hello).is_ok() {
                     sh.clients.push(w);
                 }
+                sh.connected += 1;
             }
             let (shared, remote, stop) = (accept_shared.clone(), remote.clone(), stop.clone());
-            thread::spawn(move || read_client(stream, &shared, &remote, &stop));
+            thread::spawn(move || {
+                read_client(stream, &shared, &remote, &stop);
+                shared.lock().unwrap().connected -= 1;
+            });
         }
     });
-    let _ = stopped.recv();
+    let mut idle_since: Option<Instant> = None;
+    loop {
+        match stopped.recv_timeout(Duration::from_millis(250).min(idle)) {
+            Ok(()) => break,
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+        }
+        let quiet = {
+            let sh = shared.lock().unwrap();
+            sh.connected == 0 && sh.state.as_ref().is_none_or(|s| s.status != crate::Status::Playing)
+        };
+        match (quiet, idle_since) {
+            (false, _) => idle_since = None,
+            (true, None) => idle_since = Some(Instant::now()),
+            (true, Some(since)) if since.elapsed() >= idle => break,
+            (true, Some(_)) => {}
+        }
+    }
     drop(engine);
     if let Some(path) = local {
         let _ = std::fs::remove_file(path);
@@ -228,7 +256,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("musico.sock");
         let listener = bind(&path).unwrap();
-        let server = thread::spawn(move || serve(listener, Clock::default, false));
+        let server = thread::spawn(move || serve(listener, Clock::default, false, IDLE_EXIT));
 
         let mut a = Client::connect(&path).unwrap();
         let mut b = Client::connect(&path).unwrap();
@@ -256,6 +284,35 @@ mod tests {
         drop(quick);
         let _ = a;
         server.join().unwrap();
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn it_exits_when_idle_but_not_while_playing() {
+        let dir = std::env::temp_dir().join(format!("musicod-idle-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("musico.sock");
+        let listener = bind(&path).unwrap();
+        let server = thread::spawn(move || serve(listener, Clock::default, false, Duration::from_millis(300)));
+
+        // A client starts the music and leaves: the music keeps it running.
+        let mut a = Client::connect(&path).unwrap();
+        a.send(&Request::Command { command: Command::PlayQueue { tracks: tracks(), start: 0 } }).unwrap();
+        thread::sleep(Duration::from_millis(100));
+        drop(a);
+        thread::sleep(Duration::from_millis(800));
+        assert!(!server.is_finished());
+
+        // Paused with no client, it exits.
+        let mut b = Client::connect(&path).unwrap();
+        b.send(&Request::Command { command: Command::Pause }).unwrap();
+        thread::sleep(Duration::from_millis(100));
+        drop(b);
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while !server.is_finished() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(50));
+        }
+        assert!(server.is_finished());
         assert!(!path.exists());
     }
 
