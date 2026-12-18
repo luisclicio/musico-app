@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "musico-nshm",
+      "version": "0.1.0",
+      "path": "../crates/musico-nshm",
+      "module": "musico-nshm"
+    }
+  ]
+}

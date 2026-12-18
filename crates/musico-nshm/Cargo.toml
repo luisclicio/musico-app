@@ -1,0 +1,12 @@
+[package]
+name = "musico-nshm"
+description = "The bridge that exposes musico-core to the TSX app."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+musico-core = { path = "../musico-core" }
+nsh-core = "0.10.0"
+nsh-base = { version = "0.10.0", default-features = false }
+tokio = { version = "1", features = ["sync"] }
