@@ -1,0 +1,262 @@
+//! `musicod`: the player as a service, so the window, the terminal and the
+//! media keys drive one player that outlives them.
+//!
+//! Clients talk to it over a Unix socket (`socket_path`) in JSON, one
+//! message per line. A client sends [`Request`]s; the daemon sends every
+//! client each [`Event`]: on connecting, the queue and the latest state, then
+//! each state the engine reports and each new queue. The queue travels apart
+//! from the state, which names its tracks by index, because it changes far
+//! less often.
+
+use std::{
+    io::{self, BufRead, BufReader, Write},
+    os::unix::net::{UnixListener, UnixStream},
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex},
+    thread,
+    time::{Duration, Instant},
+};
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Backend, Command, Engine, Remote, State, Track};
+
+/// What a client asks.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Request {
+    Command { command: Command },
+    /// From 0 (silent) to 1.
+    Volume { volume: f32 },
+    /// Stops the daemon (and the music).
+    Shutdown,
+}
+
+/// What the daemon tells every client.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Event {
+    State { state: State },
+    Queue { tracks: Vec<Track> },
+}
+
+/// `$XDG_RUNTIME_DIR/musico.sock` (the temporary folder without one).
+pub fn socket_path() -> PathBuf {
+    std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("musico.sock")
+}
+
+/// Takes the socket at `path`: an error when a daemon already answers there;
+/// a socket left by one that died is replaced.
+pub fn bind(path: &Path) -> io::Result<UnixListener> {
+    if UnixStream::connect(path).is_ok() {
+        return Err(io::Error::new(io::ErrorKind::AddrInUse, "musicod already runs"));
+    }
+    let _ = std::fs::remove_file(path);
+    UnixListener::bind(path)
+}
+
+#[derive(Default)]
+struct Shared {
+    clients: Vec<UnixStream>,
+    state: Option<State>,
+    queue: Vec<Track>,
+}
+
+fn line(event: &Event) -> Vec<u8> {
+    let mut bytes = serde_json::to_vec(event).expect("events serialize");
+    bytes.push(b'\n');
+    bytes
+}
+
+impl Shared {
+    /// Writes `event` to every client, dropping those that went away.
+    fn broadcast(&mut self, event: &Event) {
+        let bytes = line(event);
+        self.clients.retain_mut(|c| c.write_all(&bytes).is_ok());
+    }
+}
+
+/// Serves clients on `listener` until one asks to shut down. `backend` is
+/// made on the engine's thread, as `Engine::spawn` does; `mpris` publishes
+/// the player on the session bus (the real daemon, not tests).
+pub fn serve<B, F>(listener: UnixListener, backend: F, mpris: bool)
+where
+    B: Backend,
+    F: FnOnce() -> B + Send + 'static,
+{
+    let shared: Arc<Mutex<Shared>> = Arc::default();
+    let sink_shared = shared.clone();
+    #[cfg(target_os = "linux")]
+    let bus: Arc<std::sync::OnceLock<crate::mpris::Mpris>> = Arc::default();
+    #[cfg(target_os = "linux")]
+    let sink_bus = bus.clone();
+    let engine = Engine::spawn(Vec::new(), Duration::from_millis(250), backend, move |s| {
+        let mut sh = sink_shared.lock().unwrap();
+        sh.state = Some(s.clone());
+        sh.broadcast(&Event::State { state: s.clone() });
+        #[cfg(target_os = "linux")]
+        if let Some(m) = sink_bus.get() {
+            m.update(s);
+        }
+    });
+    #[cfg(target_os = "linux")]
+    if mpris {
+        let _ = bus.set(crate::mpris::Mpris::spawn(engine.remote()));
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = mpris;
+
+    let (stop, stopped) = std::sync::mpsc::channel::<()>();
+    let accept_shared = shared.clone();
+    let remote = engine.remote();
+    let local = listener.local_addr().ok().and_then(|a| a.as_pathname().map(Path::to_path_buf));
+    thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let Ok(writer) = stream.try_clone() else { continue };
+            {
+                let mut sh = accept_shared.lock().unwrap();
+                let mut hello = line(&Event::Queue { tracks: sh.queue.clone() });
+                if let Some(s) = &sh.state {
+                    hello.extend(line(&Event::State { state: s.clone() }));
+                }
+                let mut w = writer;
+                if w.write_all(&hello).is_err() {
+                    continue;
+                }
+                sh.clients.push(w);
+            }
+            let (shared, remote, stop) = (accept_shared.clone(), remote.clone(), stop.clone());
+            thread::spawn(move || read_client(stream, &shared, &remote, &stop));
+        }
+    });
+    let _ = stopped.recv();
+    drop(engine);
+    if let Some(path) = local {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+fn read_client(stream: UnixStream, shared: &Mutex<Shared>, remote: &Remote, stop: &std::sync::mpsc::Sender<()>) {
+    for text in BufReader::new(stream).lines() {
+        let Ok(text) = text else { return };
+        let request = match serde_json::from_str::<Request>(&text) {
+            Ok(r) => r,
+            Err(e) => {
+                eprintln!("musicod: bad request: {e}");
+                continue;
+            }
+        };
+        match request {
+            Request::Command { command } => {
+                if let Command::PlayQueue { tracks, .. } = &command {
+                    let mut sh = shared.lock().unwrap();
+                    sh.queue = tracks.clone();
+                    let queue = Event::Queue { tracks: tracks.clone() };
+                    sh.broadcast(&queue);
+                }
+                remote.send(command);
+            }
+            Request::Volume { volume } => remote.set_volume(volume),
+            Request::Shutdown => {
+                let _ = stop.send(());
+                return;
+            }
+        }
+    }
+}
+
+/// A connection to the daemon: requests go out with `send`, events come in
+/// through `events` (blocking; read it on a thread of its own).
+pub struct Client {
+    writer: UnixStream,
+    reader: Option<BufReader<UnixStream>>,
+}
+
+impl Client {
+    pub fn connect(path: &Path) -> io::Result<Client> {
+        let stream = UnixStream::connect(path)?;
+        Ok(Client { writer: stream.try_clone()?, reader: Some(BufReader::new(stream)) })
+    }
+
+    /// Connects, starting `program` (the `musicod` binary) when no daemon
+    /// answers, and waits up to 3 s for it.
+    pub fn connect_or_start(path: &Path, program: &Path) -> io::Result<Client> {
+        if let Ok(c) = Client::connect(path) {
+            return Ok(c);
+        }
+        std::process::Command::new(program)
+            .arg("--socket")
+            .arg(path)
+            .stdin(std::process::Stdio::null())
+            .spawn()?;
+        let deadline = Instant::now() + Duration::from_secs(3);
+        loop {
+            match Client::connect(path) {
+                Ok(c) => return Ok(c),
+                Err(e) if Instant::now() >= deadline => return Err(e),
+                Err(_) => thread::sleep(Duration::from_millis(50)),
+            }
+        }
+    }
+
+    pub fn send(&mut self, request: &Request) -> io::Result<()> {
+        let mut bytes = serde_json::to_vec(request).map_err(io::Error::other)?;
+        bytes.push(b'\n');
+        self.writer.write_all(&bytes)
+    }
+
+    /// The daemon's events until it goes away. Taken once.
+    pub fn events(&mut self) -> impl Iterator<Item = Event> + Send + 'static {
+        let reader = self.reader.take().expect("events taken once");
+        reader.lines().map_while(Result::ok).filter_map(|l| serde_json::from_str(&l).ok())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Status, backend::Clock};
+
+    fn tracks() -> Vec<Track> {
+        ["Maré Alta", "Janela Aberta", "Concreto e Flor"].iter().map(|t| Track::new(*t, *t, "Lívia Torres", Duration::from_secs(200))).collect()
+    }
+
+    #[test]
+    fn two_clients_drive_and_see_one_player() {
+        let dir = std::env::temp_dir().join(format!("musicod-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("musico.sock");
+        let listener = bind(&path).unwrap();
+        let server = thread::spawn(move || serve(listener, Clock::default, false));
+
+        let mut a = Client::connect(&path).unwrap();
+        let mut b = Client::connect(&path).unwrap();
+        let mut seen = b.events();
+        a.send(&Request::Command { command: Command::PlayQueue { tracks: tracks(), start: 0 } }).unwrap();
+        a.send(&Request::Command { command: Command::Next }).unwrap();
+
+        // b, which sent nothing, gets the queue and then the second track playing.
+        let queue = seen.find_map(|e| match e {
+            Event::Queue { tracks } if !tracks.is_empty() => Some(tracks),
+            _ => None,
+        });
+        assert_eq!(queue.map(|q| q.len()), Some(3));
+        let state = seen.find(|e| matches!(e, Event::State { state } if state.index == Some(1))).unwrap();
+        let Event::State { state } = state else { unreachable!() };
+        assert_eq!(state.title, "Janela Aberta");
+        assert_eq!(state.status, Status::Playing);
+
+        // A second daemon on the same socket is refused.
+        assert!(bind(&path).is_err());
+
+        a.send(&Request::Shutdown).unwrap();
+        server.join().unwrap();
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn requests_are_json_lines() {
+        let r = Request::Command { command: Command::Next };
+        assert_eq!(serde_json::to_string(&r).unwrap(), r#"{"type":"command","command":"Next"}"#);
+    }
+}

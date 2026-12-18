@@ -14,6 +14,8 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg", "pn
 notify-debouncer-mini = "0.8.0"
 rtrb = "0.4.1"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 symphonia = { version = "0.6.1", features = ["mp3", "flac", "vorbis", "ogg", "aac", "isomp4", "wav", "pcm", "alac"] }
 symphonia-adapter-libopus = "0.3.0"
 unicode-normalization = "0.1.26"

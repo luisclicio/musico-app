@@ -1,10 +1,11 @@
 //! The player's rules, with no threads and no audio: which track is current,
 //! what each command does, and what the audio backend must do about it.
+use serde::{Deserialize, Serialize};
 
 use std::{path::PathBuf, time::Duration};
 
 /// A track in the queue.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Track {
     pub path: PathBuf,
     pub title: String,
@@ -20,7 +21,7 @@ impl Track {
 }
 
 /// Whether something plays.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Status {
     #[default]
     Stopped,
@@ -29,7 +30,7 @@ pub enum Status {
 }
 
 /// What happens at the end of a track.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Repeat {
     /// Stop after the last track.
     #[default]
@@ -41,7 +42,7 @@ pub enum Repeat {
 }
 
 /// What the player looks like after a change: what UIs draw.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct State {
     pub status: Status,
     /// Index in the queue of the current track; `None` when stopped with nothing loaded.
@@ -63,7 +64,7 @@ pub struct State {
 }
 
 /// What a UI asks of the player.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Command {
     Play,
     Pause,

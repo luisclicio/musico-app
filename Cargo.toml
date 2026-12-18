@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/musico-core", "crates/musico-nshm"]
+members = ["crates/musico-core", "crates/musico-nshm", "crates/musicod"]
 
 [workspace.package]
 version = "0.1.0"

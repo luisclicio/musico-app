@@ -88,6 +88,11 @@ impl Remote {
     pub fn send(&self, command: Command) {
         let _ = self.messages.send(Message::Command(command));
     }
+
+    /// From 0 (silent) to 1.
+    pub fn set_volume(&self, volume: f32) {
+        let _ = self.messages.send(Message::Volume(volume.clamp(0.0, 1.0)));
+    }
 }
 
 impl Drop for Engine {

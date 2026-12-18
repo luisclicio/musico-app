@@ -4,11 +4,14 @@
 
 pub mod audio;
 pub mod backend;
+#[cfg(unix)]
+pub mod daemon;
 pub mod engine;
 pub mod library;
 #[cfg(target_os = "linux")]
 pub mod mpris;
 pub mod playback;
 
+pub use backend::Backend;
 pub use engine::{Engine, Remote};
 pub use playback::{Command, Repeat, State, Status, Track};

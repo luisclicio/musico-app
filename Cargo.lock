@@ -1331,6 +1331,8 @@ dependencies = [
  "notify-debouncer-mini",
  "rtrb",
  "rusqlite",
+ "serde",
+ "serde_json",
  "symphonia",
  "symphonia-adapter-libopus",
  "tempfile",
@@ -1348,6 +1350,13 @@ dependencies = [
  "nsh-core",
  "rfd",
  "tokio",
+]
+
+[[package]]
+name = "musicod"
+version = "0.1.0"
+dependencies = [
+ "musico-core",
 ]
 
 [[package]]
