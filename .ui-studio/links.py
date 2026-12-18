@@ -2,6 +2,16 @@
 
 RULES = [
     (None, 'close', '*', 'back'),
+    # narrow and tiny windows
+    ('narrow-now-playing', 'icon', 'chevron-down', 'narrow'),
+    ('narrow-now-playing', 'icon', 'list-ordered', 'narrow-queue'),
+    ('narrow*', 'icon', 'chevron-up', 'narrow-now-playing'),
+    ('narrow*', 'button', 'Tocando agora', 'narrow-now-playing'),
+    ('narrow*', 'icon', 'list-ordered', 'narrow-queue'),
+    ('tiny-now-playing', 'icon', 'chevron-down', 'tiny'),
+    ('tiny-now-playing', 'icon', 'list-ordered', 'narrow-queue'),
+    ('tiny*', 'icon', 'chevron-up', 'tiny-now-playing'),
+    ('tiny*', 'button', 'Tocando agora', 'tiny-now-playing'),
     # phones
     ('phone-*', 'nav', 'Todas as faixas', 'phone-library'),
     ('phone-*', 'nav', 'Pastas', 'phone-folders'),

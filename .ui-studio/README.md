@@ -59,3 +59,12 @@ The mockups follow what the app does:
 - Settings: Pastas, Listas (hide repeated songs), Aparência (theme as icons, cover accent), Janela (own title bar).
 - "Segundo plano" (close keeps playing, notification, musicod) is planned with the tray and the daemon; it is not in the app yet.
 - TUI: help gains `i` for details, the playlist menu loses "Tocar em ordem aleatória", and `tui-details` is new.
+
+## Small windows and terminals (proposed 2026-12-18, not in the app yet)
+
+No control disappears without a way to reach it:
+- 820 to 1100 px (`compact`): icon rail; the player bar keeps every control, shorter.
+- Under 820 px (`narrow`): a thin progress line over the bar; the track opens Tocando agora; heart, previous, play, next, queue and expand. The queue opens over the list (`narrow-queue`); the now-playing page is one column with seek, volume, shuffle and repeat (`narrow-now-playing`).
+- Under 520 px (`tiny`): track, play, next and expand; rows drop the heart and the length (in the ⋯ menu and the details).
+- TUI under 100 columns: one pane fills the width: the list, the sections on Tab (every playlist and Configurações), the queue on q (x, K J, C). The now-playing page drops the cover.
+- TUI keys added for parity: K J move in the queue, C clears it, `,` opens the settings.

@@ -57,7 +57,6 @@ def Sidebar(lay, active, rail=False, search=None, scanning=False):
         lg = F(side, 'logo', row=True, w=36, h=36, r=9, fill=C['brand'], align='center', cross='center')
         I(lg, 'audio-lines', 18, C['onBrand'])
         F(side, 'gap', w=1, h=10)
-        reg(IconButton(side, 'search', 'subtle', 44, C['dim']), 'nav', 'Buscar')
         for label, icon in NAV:
             _nav_item(side, label, icon, label == active, rail=True)
         F(side, 'rule', w=28, h=1, fill=C['border'])
@@ -95,11 +94,11 @@ def Seek(parent, pct, w=None, fw=False, h=4, color=None):
     return bar
 
 
-def PlayerBar(root, w, compact=False, idle=False):
+def _FullBar(root, w, compact=False, idle=False):
     bar = F(root, 'Player', row=True, fw=True, h=84, pad=[0, 20, 0, 16], gap=20, cross='center', fill=C['side'],
             stroke=C['border'], sides=[1, 0, 0, 0])
     t = TRACKS[NOW]
-    left = F(bar, 'Track', row=True, w=220 if compact else 300, gap=12, cross='center')
+    left = F(bar, 'Track', row=True, w=200 if compact else 300, gap=12, cross='center')
     if idle:
         e = F(left, 'Cover', row=True, w=52, h=52, r=8, fill=C['sunken'], align='center', cross='center'); I(e, 'music', 20, C['faint'])
         tx = F(left, 'text', col=True, fw=True, gap=2)
@@ -120,21 +119,55 @@ def PlayerBar(root, w, compact=False, idle=False):
     I(pb, 'play' if idle else 'pause', 18, C['onBrand'] if idle else ON_ACC); reg(pb, 'icon', 'tocar')
     reg(IconButton(ctl, 'skip-forward', 'subtle', 34, C['text']), 'icon', 'proxima')
     rp = IconButton(ctl, 'repeat', 'subtle', 32, ACC); reg(rp, 'icon', 'repetir')
-    if not compact:
-        sk = F(mid, 'seek row', row=True, w=520, gap=10, cross='center')
-        T(sk, '0:00' if idle else '1:42', 12, 'r', C['dim'], tnum=True)
-        Seek(sk, 0 if idle else 0.43, w=440)
-        T(sk, '0:00' if idle else t[3], 12, 'r', C['dim'], tnum=True)
-    right = F(bar, 'Extras', row=True, gap=4, cross='center', align='max', w=120 if compact else 300)
-    if compact:
-        T(right, '1:42 / ' + t[3], 12, 'r', C['dim'], tnum=True)
+    # Medium windows keep every control, shorter.
+    sk = F(mid, 'seek row', row=True, w=340 if compact else 520, gap=10, cross='center')
+    T(sk, '0:00' if idle else '1:42', 12, 'r', C['dim'], tnum=True)
+    Seek(sk, 0 if idle else 0.43, w=260 if compact else 440)
+    T(sk, '0:00' if idle else t[3], 12, 'r', C['dim'], tnum=True)
+    right = F(bar, 'Extras', row=True, gap=4, cross='center', align='max', w=190 if compact else 300)
     reg(IconButton(right, 'list-ordered', 'subtle', 32, C['dim']), 'icon', 'fila')
-    if not compact:
-        I(F(right, 'vol', row=True, w=32, h=32, align='center', cross='center'), 'volume-2', 18, C['dim'])
-        Seek(right, 0.7, w=110, color=C['text'])
-        F(right, 'gap', w=6, h=1)
-        reg(IconButton(right, 'maximize-2', 'subtle', 32, C['dim']), 'icon', 'expandir')
+    I(F(right, 'vol', row=True, w=32, h=32, align='center', cross='center'), 'volume-2', 18, C['dim'])
+    Seek(right, 0.7, w=64 if compact else 110, color=C['text'])
+    F(right, 'gap', w=6, h=1)
+    reg(IconButton(right, 'maximize-2', 'subtle', 32, C['dim']), 'icon', 'expandir')
     return bar
+
+
+def PlayerBar(root, w, compact=False, idle=False):
+    """Full from 820 px; under it the narrow bar (every control kept: the rest on the now-playing page);
+    under 520 px the tiny one."""
+    if w >= 820:
+        return _FullBar(root, w, compact=compact, idle=idle)
+    return NarrowBar(root, w, tiny=w < 520, idle=idle)
+
+
+def NarrowBar(root, w, tiny=False, idle=False):
+    """A thin progress line on top; the track (it opens Tocando agora), then the controls that fit.
+    What does not fit is one press away: the now-playing page has seek, volume, shuffle and repeat."""
+    t = TRACKS[NOW]
+    wrap = F(root, 'Player', col=True, fw=True, fill=C['side'], stroke=C['border'], sides=[1, 0, 0, 0])
+    track = F(wrap, 'progress', row=True, fw=True, h=3, fill=C['sunken'])
+    if not idle: F(track, 'value', w=round(w * 0.43), h=3, fill=ACC)
+    bar = F(wrap, 'row', row=True, fw=True, h=68, pad=[0, 8, 0, 12], gap=6 if tiny else 8, cross='center')
+    left = F(bar, 'Track', row=True, fw=True, gap=10, cross='center')
+    if idle:
+        e = F(left, 'Cover', row=True, w=44, h=44, r=8, fill=C['sunken'], align='center', cross='center'); I(e, 'music', 18, C['faint'])
+        T(left, 'Nada tocando', 13, 'm', C['ink'], maxl=1, fw=True)
+    else:
+        Cover(left, t[5], 44, 8)
+        tx = F(left, 'text', col=True, fw=True, gap=1)
+        T(tx, t[0], 14, 's', C['ink'], maxl=1, fw=True); T(tx, t[1], 12, 'r', C['dim'], maxl=1, fw=True)
+    reg(left, 'button', 'Tocando agora')
+    if not tiny:
+        reg(IconButton(bar, 'heart', 'subtle', 36, C['faint'] if idle else ACC), 'icon', 'favoritar')
+        reg(IconButton(bar, 'skip-back', 'subtle', 36, C['text']), 'icon', 'anterior')
+    pb = F(bar, 'Play', row=True, w=40, h=40, r=20, fill=C['brand'] if idle else ACC, align='center', cross='center')
+    I(pb, 'play' if idle else 'pause', 18, C['onBrand'] if idle else ON_ACC); reg(pb, 'icon', 'tocar')
+    reg(IconButton(bar, 'skip-forward', 'subtle', 36, C['text']), 'icon', 'proxima')
+    if not tiny:
+        reg(IconButton(bar, 'list-ordered', 'subtle', 36, C['dim']), 'icon', 'fila')
+    reg(IconButton(bar, 'chevron-up', 'subtle', 36, C['dim']), 'icon', 'expandir')
+    return wrap
 
 
 # ---------- screen ----------
@@ -186,15 +219,16 @@ def play_actions(h, compact=False):
 
 
 # ---------- track list ----------
-def TrackList(parent, rows, playing=None, folder=True, compact=False, menu_on=None):
+def TrackList(parent, rows, playing=None, folder=True, compact=False, menu_on=None, tiny=False):
     """rows: indexes into TRACKS. playing: the index in TRACKS that is playing."""
     t = F(parent, 'Tracks', col=True, fw=True, gap=0)
     hd = F(t, 'Head', row=True, fw=True, h=32, pad=[0, 12, 0, 12], gap=14, cross='center', stroke=C['border'], sides=[0, 0, 1, 0])
     T(F(hd, 'n', row=True, w=24), '#', 12, 'r', C['faint'])
     T(F(hd, 'title', row=True, fw=True), 'Título', 12, 'r', C['faint'])
     if folder: T(F(hd, 'folder', row=True, w=230), 'Pasta', 12, 'r', C['faint'])
-    F(hd, 'fav', w=28, h=1)
-    T(F(hd, 'dur', row=True, w=56, align='max'), 'Duração', 12, 'r', C['faint'])
+    if not tiny:
+        F(hd, 'fav', w=28, h=1)
+        T(F(hd, 'dur', row=True, w=56, align='max'), 'Duração', 12, 'r', C['faint'])
     F(hd, 'more', w=28, h=1)
     F(t, 'gap', w=1, h=8)
     for n, i in enumerate(rows):
@@ -211,8 +245,9 @@ def TrackList(parent, rows, playing=None, folder=True, compact=False, menu_on=No
         tx = F(ti, 'text', col=True, fw=True, gap=1)
         T(tx, tr[0], 14, 'm', ACC if on else C['ink'], maxl=1, fw=True); T(tx, tr[1], 12, 'r', C['dim'], maxl=1, fw=True)
         if folder: T(F(r, 'folder', row=True, w=230), '~/' + tr[2], 13, 'r', C['dim'], maxl=1, fw=True)
-        reg(IconButton(r, 'heart', 'subtle', 28, ACC if tr[4] else C['faint']), 'icon', 'favoritar')
-        T(F(r, 'dur', row=True, w=56, align='max'), tr[3], 13, 'r', C['dim'], tnum=True)
+        if not tiny:  # under 520 px: favorite and length in the ⋯ menu and the details
+            reg(IconButton(r, 'heart', 'subtle', 28, ACC if tr[4] else C['faint']), 'icon', 'favoritar')
+            T(F(r, 'dur', row=True, w=56, align='max'), tr[3], 13, 'r', C['dim'], tnum=True)
         reg(IconButton(r, 'ellipsis', 'subtle', 28, C['dim']), 'icon', 'menu-faixa')
     return t
 

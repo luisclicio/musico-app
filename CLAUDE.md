@@ -95,4 +95,7 @@ Mockups are generated from Python. Never edit `design.figcraft` or `previews/` b
 
 ## Conventions
 
+- **Desktop and TUI keep feature parity.** A feature added to one (a setting, an action on a track, the queue) is added to the other in the same change, with its key in the TUI help.
+- **No control hides without a path to it.** When a layout narrows (window or terminal), a control that leaves the screen stays reachable another way (a menu, the now-playing page, an overlay, a key). Design the narrow layout in `.ui-studio` before building it.
+
 - Commits follow Conventional Commits, in English. Never add an AI co-author trailer.

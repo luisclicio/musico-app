@@ -8,9 +8,76 @@ TABS = [('Faixas', 'list-music'), ('Pastas', 'folder'), ('Favoritas', 'heart'), 
 
 
 def compact():
-    c = Screen('Janela estreita — Todas as faixas', 'compact', 'Todas as faixas', w=820, h=640)
-    Header(c, 'Todas as faixas', '3.580 faixas', lambda h: play_actions(h, compact=True), compact=True)
+    """820 to 1100 px: the icon rail; the player bar keeps every control, shorter."""
+    c = Screen('Janela média — Todas as faixas', 'compact', 'Todas as faixas', w=1000, h=680)
+    Header(c, 'Todas as faixas', '3.580 faixas', compact=True)
     TrackList(Body(c, pad=[0, 16, 16, 16]), list(range(8)), playing=NOW, folder=False)
+
+
+def narrow(slug='narrow', title='Janela estreita — Todas as faixas', w=760):
+    """Under 820 px: the narrow bar. Under 520 px the tiny one."""
+    c = Screen(title, slug, 'Todas as faixas', w=w, h=720)
+    Header(c, 'Todas as faixas', '3.580 faixas', compact=True)
+    TrackList(Body(c, pad=[0, 12, 12, 12]), list(range(9)), playing=NOW, folder=False, compact=True, tiny=w < 520)
+    return c
+
+
+def queue_body(q):
+    hd = F(q, 'now', col=True, fw=True, gap=8)
+    T(hd, 'Tocando agora', 12, 'm', C['faint'])
+    r = F(hd, 'row', row=True, fw=True, gap=12, cross='center', pad=8, r=8, fill=C['sunken'])
+    Cover(r, ACC, 40, 6); tt = F(r, 't', col=True, fw=True, gap=1); T(tt, 'Maré Alta', 14, 'm', ACC); T(tt, 'Lívia Torres', 12, 'r', C['dim'])
+    nx = F(q, 'next', col=True, fw=True, gap=2)
+    h2 = F(nx, 'h', row=True, fw=True, cross='center', pad=[0, 0, 6, 0]); T(h2, 'A seguir', 12, 'm', C['faint'], fw=True)
+    Button(h2, 'Limpar', 'subtle')
+    for i in [1, 2, 3, 4, 5, 6]:
+        tr = TRACKS[i]
+        r = F(nx, 'Row ' + tr[0], row=True, fw=True, h=52, pad=[0, 4, 0, 4], gap=10, r=8, cross='center')
+        I(r, 'grip-vertical', 16, C['faint']); Cover(r, tr[5], 36, 5)
+        tt = F(r, 't', col=True, fw=True, gap=1); T(tt, tr[0], 14, 'm', C['ink'], maxl=1, fw=True); T(tt, tr[1], 12, 'r', C['dim'], maxl=1, fw=True)
+        reg(IconButton(r, 'ellipsis', 'subtle', 28, C['faint']), 'icon', 'menu-fila')
+        reg(IconButton(r, 'x', 'subtle', 28, C['faint']), 'icon', 'tirar-da-fila')
+
+
+def narrow_queue():
+    """The queue no longer hides under 820 px: it opens over the list, as wide as fits."""
+    q = Drawer(variant(narrow, 'Janela estreita — fila', 'narrow-queue'), 'Fila', '7 faixas · 26 min', w=380, primary='', secondary='')
+    queue_body(q)
+
+
+def narrow_now_playing(w=760, slug='narrow-now-playing', title='Janela estreita — Tocando agora'):
+    """One column: every control of the bar is here (seek, volume, shuffle, repeat, favorite, queue)."""
+    root = Board(title, slug, w, 720 if w > 500 else 760, fill=ACC_DEEP)
+    top = F(root, 'top', row=True, fw=True, h=48, pad=[0, 8, 0, 12], cross='center')
+    reg(IconButton(top, 'chevron-down', 'subtle', 36, C['text']), 'icon', 'recolher')
+    Grow(top)
+    if w > 500: T(top, 'Tocando de Todas as faixas', 13, 'r', C['dim'])
+    Grow(top)
+    reg(IconButton(top, 'list-ordered', 'subtle', 36, C['text']), 'icon', 'fila')
+    WindowControls(top, bar=False)
+    side = 300 if w > 500 else w - 64
+    col = F(root, 'main', col=True, fw=True, fh=True, pad=[8, 32, 24, 32], gap=20, cross='center')
+    Cover(col, ACC, side, 14)
+    t = TRACKS[NOW]
+    box = F(col, 'info', col=True, w=side + 40, gap=16)
+    info = F(box, 'title', row=True, fw=True, cross='center', gap=12)
+    tx = F(info, 'text', col=True, fw=True, gap=4); T(tx, t[0], 24, 's', C['ink'], maxl=1, fw=True); T(tx, t[1], 14, 'r', C['dim'], maxl=1, fw=True)
+    reg(IconButton(info, 'heart', 'subtle', 40, ACC), 'icon', 'favoritar')
+    sk = F(box, 'seek', col=True, fw=True, gap=6)
+    Seek(sk, 0.43, w=side + 40, h=6)
+    tm = F(sk, 'times', row=True, fw=True); T(tm, '1:42', 12, 'r', C['dim'], tnum=True); Grow(tm); T(tm, '-2:16', 12, 'r', C['dim'], tnum=True)
+    ctl = F(box, 'controls', row=True, fw=True, align='between', cross='center')
+    reg(IconButton(ctl, 'shuffle', 'subtle', 40, C['dim']), 'icon', 'aleatorio')
+    reg(IconButton(ctl, 'skip-back', 'subtle', 44, C['ink']), 'icon', 'anterior')
+    pb = F(ctl, 'Play', row=True, w=60, h=60, r=30, fill=ACC, align='center', cross='center'); I(pb, 'pause', 24, ON_ACC); reg(pb, 'icon', 'tocar')
+    reg(IconButton(ctl, 'skip-forward', 'subtle', 44, C['ink']), 'icon', 'proxima')
+    reg(IconButton(ctl, 'repeat', 'subtle', 40, ACC), 'icon', 'repetir')
+    vol = F(box, 'volume', row=True, fw=True, gap=10, cross='center')
+    I(vol, 'volume-2', 18, C['dim']); Seek(vol, 0.7, w=side - 10, color=C['text'])
+
+
+def tiny():
+    narrow('tiny', 'Janela mínima — Todas as faixas', w=400)
 
 
 def _phone(title, slug, tab, header=True):
@@ -178,6 +245,11 @@ def phone_first_run():
 def draw():
     with scheme('dark'):
         compact()
+        narrow()
+        narrow_queue()
+        narrow_now_playing()
+        tiny()
+        narrow_now_playing(400, 'tiny-now-playing', 'Janela mínima — Tocando agora')
         phone_library()
         phone_folders()
         phone_now_playing()

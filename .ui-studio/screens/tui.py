@@ -108,28 +108,86 @@ def library(title='TUI — Todas as faixas', slug='tui-library', queue=False, ac
     keys(root, KEYS)
 
 
+NARROW_KEYS = [('espaço', 'tocar'), ('tab', 'seções'), ('q', 'fila'), ('/', 'buscar'), ('?', 'ajuda')]
+
+
 def narrow():
+    """Under 100 columns one pane fills the width: the list, or (Tab) the sections, or (q) the queue."""
     cols, rows = 80, 24
     root = Board('TUI — 80 × 24', 'tui-narrow', cols * CW, rows * CH, fill=C['page'])
     tabs(root, 'Faixas', search='mar')
     main = box(root, 'Busca "mar" · 3', fw=True, fh=True, focus=True)
     tracks(main, cols - 4, sel=0, rows=[0, 13, 9], folder=False)
     player(root, cols, wide=False)
-    keys(root, [('espaço', 'tocar'), ('n', 'próx.'), ('f', 'fav.'), ('esc', 'limpar'), ('?', 'ajuda')])
+    keys(root, NARROW_KEYS)
+
+
+def narrow_sections():
+    cols, rows = 80, 24
+    root = Board('TUI — 80 × 24, seções', 'tui-narrow-sections', cols * CW, rows * CH, fill=C['page'])
+    tabs(root, 'Faixas')
+    main = box(root, 'Seções', fw=True, fh=True, focus=True)
+    W = cols - 4
+    items = [('Biblioteca', None, 'h'), ('Todas as faixas', '3580', ''), ('Pastas', '', ''), ('Favoritas', '64', ''), ('', None, 'h'),
+             ('Playlists', None, 'h')] + [(n, str(c), '') for n, c in PLAYLISTS] + [('', None, 'h'), ('Configurações', '', '')]
+    for name, right, kind in items:
+        if kind == 'h':
+            line(main, [(name or ' ', C['faint'])]); continue
+        on = name == 'Viagem de carro'
+        here = name == 'Todas as faixas'
+        col = C['onBrand'] if on else C['text']
+        line(main, [(('› ' if here else '  ') + pad(name, W - 8), col, here or on), (f'{right:>5}', C['onBrand'] if on else C['faint'])],
+             fill=C['brand'] if on else None)
+    player(root, cols, wide=False)
+    keys(root, [('enter', 'abrir'), ('tab', 'lista'), ('q', 'fila'), ('?', 'ajuda')])
+
+
+def narrow_queue():
+    cols, rows = 80, 24
+    root = Board('TUI — 80 × 24, fila', 'tui-narrow-queue', cols * CW, rows * CH, fill=C['page'])
+    tabs(root, 'Faixas')
+    main = box(root, 'Fila · 7', fw=True, fh=True, focus=True)
+    W = cols - 4
+    line(main, [('▸ Maré Alta · Lívia Torres', ACC, True)])
+    for n, i in enumerate([1, 2, 3, 4, 5, 6, 7]):
+        t = TRACKS[i]
+        on = n == 1
+        line(main, [(f'{n + 1:>2}  ', C['onBrand'] if on else C['faint']), (pad(t[0] + ' · ' + t[1], W - 10), C['onBrand'] if on else C['text']),
+                    (f'{t[3]:>5}', C['onBrand'] if on else C['dim'])], fill=C['brand'] if on else None)
+    player(root, cols, wide=False)
+    keys(root, [('enter', 'tocar'), ('x', 'tirar'), ('K J', 'mover'), ('C', 'limpar'), ('esc', 'voltar')])
+
+
+def narrow_now_playing():
+    cols, rows = 80, 24
+    root = Board('TUI — 80 × 24, tocando agora', 'tui-narrow-now-playing', cols * CW, rows * CH, fill=C['page'])
+    tabs(root, '')
+    info = F(root, 'info', col=True, fw=True, fh=True, pad=[CH, 2 * CW, 0, 2 * CW])
+    t = TRACKS[NOW]
+    line(info, [(t[0], C['ink'], True), ('   ♥', ACC)])
+    line(info, [(t[1], C['dim'])])
+    line(info, [('', C['dim'])])
+    line(info, [(' 1:42 ', C['dim']), ('━' * 26, ACC), ('─' * 36, C['borderStrong']), (' 3:58', C['dim'])])
+    line(info, [('⤨ aleatório: não   ', C['dim']), ('↻ repetir: todas   ', ACC), ('vol 70%', C['dim'])])
+    line(info, [('', C['dim'])])
+    line(info, [('A seguir', C['faint'])])
+    for n, i in enumerate(range(1, 10)):
+        line(info, [(f'{n + 1:>2}  ', C['faint']), (pad(TRACKS[i][0] + ' · ' + TRACKS[i][1], 62), C['text']), (TRACKS[i][3], C['dim'])])
+    keys(root, [('espaço', 'pausar'), ('n p', 'faixa'), ('← →', '5 s'), ('s r', 'modos'), ('esc', 'voltar')])
 
 
 def help_overlay():
     library('TUI — Ajuda', 'tui-help')
     root = ROOT[0]
     W, H = 140 * CW, 44 * CH
-    w, h = 64 * CW, 23 * CH
+    w, h = 64 * CW, 27 * CH
     hb = F(root, 'Help', col=True, x=(W - w) // 2, y=(H - h) // 2, w=w, h=h, fill=C['surface'], stroke=C['brand'], r=4, pad=[0, 2 * CW, 0, 2 * CW], absolute=True)
     line(hb, [(' Atalhos ', C['brand'], True)])
     for k, d in [('espaço', 'tocar / pausar'), ('n  p', 'próxima / anterior'), ('←  →', 'voltar / avançar 5 s'), ('+  -', 'volume'),
                  ('s  r', 'aleatório / repetir'), ('f', 'favoritar a faixa'), ('a', 'adicionar à playlist'), ('i', 'detalhes da faixa'),
-                 ('enter', 'tocar a faixa selecionada'),
-                 ('1 2 3 4', 'faixas, pastas, favoritas, playlists'), ('/', 'buscar'), ('q', 'mostrar a fila'), ('tab', 'trocar de painel'),
-                 ('Q', 'sair'), ('', ''), ('esc', 'fechar')]:
+                 ('enter', 'tocar a faixa selecionada'), ('x', 'tirar da playlist ou da fila'), ('K  J', 'mover na fila'), ('C', 'limpar a fila'),
+                 ('1 2 3 4', 'faixas, pastas, favoritas, playlists'), (',', 'configurações'), ('/', 'buscar'), ('q', 'mostrar a fila'),
+                 ('tab', 'trocar de painel'), ('Q', 'sair'), ('', ''), ('esc', 'fechar')]:
         line(hb, [(pad(k, 12), C['brand'], True), (d, C['text'])])
     reg(hb, 'close', 'esc')
 
@@ -227,6 +285,9 @@ def draw():
         library()
         library('TUI — Fila aberta', 'tui-queue', queue=True)
         narrow()
+        narrow_sections()
+        narrow_queue()
+        narrow_now_playing()
         library('TUI — Pastas', 'tui-folders', active='Pastas', main_title='Pastas · 2 incluídas', content=folders_view)
         library('TUI — Favoritas', 'tui-favorites', active='Favoritas', main_title='Favoritas · 64', content=favorites_view)
         library('TUI — Playlist', 'tui-playlist', active='Para estudar', main_title='Para estudar · 42', content=playlist_view)
