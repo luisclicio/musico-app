@@ -145,17 +145,20 @@ impl Playback {
         }
     }
 
-    /// A new play order for the queue, starting at the queue's track `first`.
+    /// A new play order over the tracks still in it (a track taken out of
+    /// the queue stays out), with the queue's track `first` current:
+    /// shuffled after it, or in queue order around it.
     fn reorder(&mut self, first: usize) {
-        let n = self.queue.len();
+        let mut live = std::mem::take(&mut self.order);
+        live.sort_unstable();
         if self.state.shuffle {
-            let mut rest: Vec<usize> = (0..n).filter(|&i| i != first).collect();
+            let mut rest: Vec<usize> = live.into_iter().filter(|&i| i != first).collect();
             fastrand::shuffle(&mut rest);
             self.order = std::iter::once(first).chain(rest).collect();
             self.at = 0;
         } else {
-            self.order = (0..n).collect();
-            self.at = first;
+            self.at = live.iter().position(|&i| i == first).unwrap_or(0);
+            self.order = live;
         }
     }
 
@@ -262,6 +265,7 @@ impl Playback {
                     return Effect::None;
                 }
                 self.queue = tracks;
+                self.order = (0..self.queue.len()).collect();
                 self.reorder(start);
                 self.load(start, Status::Playing);
                 Effect::Load
@@ -527,5 +531,21 @@ mod tests {
         let v = p.state().queue_version;
         p.set_position(Duration::from_secs(2));
         assert_eq!(p.state().queue_version, v);
+    }
+
+    #[test]
+    fn a_track_taken_out_stays_out_when_shuffle_changes() {
+        let mut p = Playback::new(Vec::new());
+        p.apply(Command::PlayQueue { tracks: many(5), start: 0 });
+        p.apply(Command::RemoveUpcoming(1));
+        p.apply(Command::SetShuffle(true));
+        let mut shuffled = p.state().upcoming.clone();
+        shuffled.sort_unstable();
+        assert_eq!(shuffled, [1, 3, 4]);
+        p.apply(Command::SetShuffle(false));
+        assert_eq!((p.state().title.as_str(), p.state().upcoming.clone()), ("0", vec![1, 3, 4]));
+        // A new queue starts whole again.
+        p.apply(Command::PlayQueue { tracks: many(5), start: 2 });
+        assert_eq!(p.state().upcoming, [3, 4]);
     }
 }
