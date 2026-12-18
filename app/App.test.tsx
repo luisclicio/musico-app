@@ -3,12 +3,12 @@
 import { expect, open, test } from "nsh/test";
 
 test("shows nothing playing at first", async () => {
-  const app = await open("./App.tsx");
+  const app = await open("./src/Demo.tsx");
   expect(app.texts()).toContain("Nada tocando");
 });
 
 test("plays, advances the clock and pauses", async () => {
-  const app = await open("./App.tsx");
+  const app = await open("./src/Demo.tsx");
   await app.press("Tocar");
   await app.waitFor("text:Maré Alta");
   await app.waitFor("text:0:01 / 3:58", { timeout: 4000 });
@@ -17,9 +17,15 @@ test("plays, advances the clock and pauses", async () => {
 });
 
 test("skips to the next track", async () => {
-  const app = await open("./App.tsx");
+  const app = await open("./src/Demo.tsx");
   await app.press("Tocar");
   await app.waitFor("text:Maré Alta");
   await app.press("Próxima");
   await app.waitFor("text:Janela Aberta");
+});
+
+test("says so when a folder has no music", async () => {
+  const app = await open("./src/Demo.tsx");
+  await app.press("Tocar uma pasta");
+  await app.waitFor("text:Nenhuma música em /nonexistent");
 });

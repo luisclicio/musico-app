@@ -7,7 +7,12 @@
 
 use std::time::Duration;
 
-use musico_core::{Command, Engine, State, Status, Track};
+use std::path::PathBuf;
+
+use musico_core::{
+    Command, Engine, State, Status, Track, audio,
+    backend::{AnyBackend, Clock},
+};
 use nsh_core::prelude::*;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
@@ -37,6 +42,8 @@ pub struct PlayerState {
     pub position: f64,
     /// The track's length in seconds.
     pub duration: f64,
+    /// Why the last track could not play, or an empty string.
+    pub error: String,
 }
 
 impl From<&State> for PlayerState {
@@ -52,17 +59,23 @@ impl From<&State> for PlayerState {
             artist: s.artist.clone(),
             position: s.position.as_secs_f64(),
             duration: s.duration.as_secs_f64(),
+            error: s.error.clone().unwrap_or_default(),
         }
     }
 }
 
-/// Sample queue until the library exists (fictitious tracks).
+/// The demo player's queue (fictitious tracks, no files).
 fn sample_queue() -> Vec<Track> {
-    vec![
-        Track::new("Maré Alta", "Lívia Torres", 238),
-        Track::new("Janela Aberta", "Lívia Torres", 252),
-        Track::new("Concreto e Flor", "Os Paralelos", 201),
-    ]
+    let t = |title: &str, artist: &str, secs| Track::new(title, title, artist, Duration::from_secs(secs));
+    vec![t("Maré Alta", "Lívia Torres", 238), t("Janela Aberta", "Lívia Torres", 252), t("Concreto e Flor", "Os Paralelos", 201)]
+}
+
+/// `~` at the start of `path` is the home folder.
+fn expand(path: &str) -> PathBuf {
+    match (path.strip_prefix('~'), std::env::var_os("HOME")) {
+        (Some(rest), Some(home)) => PathBuf::from(home).join(rest.trim_start_matches('/')),
+        _ => PathBuf::from(path),
+    }
 }
 
 /// The music player: commands go to the engine's thread, state comes back
@@ -77,13 +90,39 @@ pub struct Player {
 
 #[class]
 impl Player {
-    /// A player with the sample queue, stopped.
+    /// A player on the sound card, with an empty queue.
     pub fn new() -> Self {
+        Self::with(Vec::new(), || AnyBackend::Output(audio::Output::default()))
+    }
+
+    /// A silent player with a sample queue, for tests and demos.
+    pub fn demo() -> Player {
+        Self::with(sample_queue(), || AnyBackend::Clock(Clock::default()))
+    }
+
+    fn with(queue: Vec<Track>, backend: impl FnOnce() -> AnyBackend + Send + 'static) -> Self {
         let (tx, rx) = unbounded_channel();
-        let engine = Engine::spawn(sample_queue(), Duration::from_millis(250), move |s| {
+        let engine = Engine::spawn(queue, Duration::from_millis(250), backend, move |s| {
             let _ = tx.send(s.clone());
         });
         Player { engine, states: Some(rx), listeners: Vec::new(), last: PlayerState::default() }
+    }
+
+    /// Plays the audio files under `path` (`~` is the home folder) and its
+    /// subfolders, by path; resolves with how many were found.
+    pub async fn play_folder(this: Instance<Self>, path: String) -> u32 {
+        let dir = expand(&path);
+        let tracks = blocking(move || audio::scan(&dir)).await.unwrap_or_default();
+        let count = tracks.len() as u32;
+        if count > 0 {
+            this.with(|p| p.engine.send(Command::PlayQueue { tracks, start: 0 }));
+        }
+        count
+    }
+
+    /// From 0 (silent) to 1.
+    pub fn set_volume(&self, volume: f64) {
+        self.engine.set_volume(volume as f32);
     }
 
     /// The latest state received.

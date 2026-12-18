@@ -6,14 +6,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Musico is a simple, modern music player built with Native Shell (https://nsh.dev, CLI `nsh` 0.10). The first target is Linux desktop (GTK4) and TUI. Windows and Android come later, so layouts must stay responsive.
 
-So far the code is the scaffolding plus a bridge prototype:
-- `crates/musico-core` simulates playback on a clock thread (no real audio yet).
-- `crates/musico-nshm` exposes a `Player` class.
-- `app/App.tsx` is a minimal player screen.
+So far there is a real playback engine, the bridge and a minimal player screen. There is no library, daemon, tray or MPRIS yet.
+
+- `crates/musico-core`:
+  - `playback.rs`: pure rules. `apply(Command)` returns an `Effect` (Load/Pause/Resume/Stop) that the backend must carry out.
+  - `engine.rs`: a thread that applies commands, polls the backend and sends every changed `State` to a sink.
+  - `backend.rs`: the `Backend` trait, `Clock` (a silent fake used by tests and `Player.demo()`) and `AnyBackend`.
+  - `audio/`: symphonia decoding (`probe`, `Decoder`, which outputs stereo f32 and seeks accurately) and cpal `Output`.
+- `crates/musico-nshm`: the `Player` class. `new Player()` plays on the sound card; `Player.demo()` is silent and loads a sample queue. `playFolder("~/Música")` scans a folder and plays it.
+- `app/`:
+  - `App.tsx`: the entry, with a real player.
+  - `src/PlayerScreen.tsx`: the screen.
+  - `src/Demo.tsx`: the entry the headless tests open.
 
 ## Commands
 
 - Core tests: `cargo test -p musico-core`. Run a single test with `cargo test -p musico-core <name>`.
+- Real sound card (ignored by default, plays at volume 0): `cargo test -p musico-core -- --ignored`.
 - Check the bridge: `cargo check -p musico-nshm`.
 - App, run from `app/`:
   - `nsh check`: type-checks the TSX against `.nsh/types/musico-nshm.d.ts`, which is generated from the Rust doc comments.
@@ -40,7 +49,9 @@ Values that cross into JS use `#[derive(JsObject)]` for structs and `#[derive(Pr
 - **Library model:** folders, tracks, playlists, favorites (a fixed, undeletable playlist) and covers (embedded tag art, then `cover.jpg`/`folder.jpg`, with thumbnails in `cache_dir`). There is deliberately no artist/album browsing. Search covers title, artist and filename.
 - **Tray:** lives in the GUI process via `Tray.set`. Closing the window hides it (`closeOnPress={false}`, `quitMode: "explicit"`), and the app is single-instance. On GNOME the tray needs the AppIndicator extension.
 - **Formats:** MP3, FLAC, OGG/Opus, M4A/AAC and WAV. There is no streaming, M3U, global shortcuts or ReplayGain in v1.
-- **To decide:** nsh's source has a built-in `AudioPlayer` (streams long audio) and a `MediaSession` (MPRIS on Linux), in `nsh-core/src/runtime/{audio,media_session}.rs`. Check whether they exist in 0.10 and whether they fit before writing symphonia/cpal and MPRIS by hand. They only run inside the nsh process, not inside `musicod`.
+- **Audio (decided):** we use our own symphonia + cpal, not nsh's `AudioPlayer`. In nsh 0.10, `AudioPlayer` is a `gtk::MediaFile` on the GTK main loop: it has no audio in the TUI, cannot run in `musicod`, has no gapless and needs the system's GStreamer plugins. `MediaSession` (MPRIS) is not in 0.10, so MPRIS will come from a crate such as `mpris-server` in the core.
+- **Gapless:** a feeder thread decodes into an `rtrb` ring. At the end of a track it splices the upcoming one into the same stream when the sample rate matches; otherwise the engine opens a new stream. A seek or a manual skip rebuilds the stream. There is no resampling: a track opens a stream at its own rate.
+- **Missing formats:** symphonia has no Opus decoder, so Opus needs libopus later.
 - **Risk:** the nsh docs on tray, single-instance and Storage were only partly read, so verify those APIs in nsh's source before relying on them. Prototype the nshm-to-TSX event bridge (background threads pushing state) first.
 
 ## Design (`.ui-studio/`)
