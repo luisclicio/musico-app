@@ -92,7 +92,7 @@ Mockups are generated from Python. Never edit `design.figcraft` or `previews/` b
 - Fast check (draws and resolves links, no render): add `--no-render`. Pieces without a link are listed in `.ui-studio/build/unlinked.txt`.
 - Icons need `npm i --prefix .ui-studio` (lucide-static).
 - Where things live:
-  - `tokens.py`: Native Shell gallery theme. Dark by default, lime brand `#C4EC6A`, Adwaita Sans/Mono.
+  - `tokens.py`: Native Shell gallery theme. Dark by default, lime brand `#C4EC6A`, Adwaita Sans/Mono. The app ships Figtree (`app/src/ui/fonts`); the mockups keep Adwaita Sans, which the renderer has.
   - `shell.py`: sample data and shared pieces (sidebar, player bar, track list). `ACC` is the accent taken from the playing cover.
   - `screens/{desktop,responsive,tui}.py`: one module per page.
   - `links.py`: click routing.
