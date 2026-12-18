@@ -28,7 +28,9 @@ export type Store = ReturnType<typeof createStore>;
 
 /** What the player keeps between launches. */
 interface Preferences {
+  /** The level, 0 to 1; muting keeps it. */
   volume: number;
+  muted: boolean;
   shuffle: boolean;
   repeat: RepeatMode;
 }
@@ -129,14 +131,23 @@ export function createStore(player: Player, library: Library) {
     }
   });
 
-  /** The volume, from 0 to 1; with shuffle and repeat, kept between launches. */
-  const volume = signal(1);
+  /**
+   * The volume's level (0 to 1) and whether it is muted, apart: muting
+   * keeps the level, so unmuting goes back to it. Both are kept between
+   * launches, with shuffle and repeat.
+   */
+  const level = signal(1);
+  const muted = signal(false);
+  /** What plays: 0 while muted, else the level. */
+  const volume = computed(() => (muted() ? 0 : level()));
+  effect(() => player.setVolume(volume()));
   let loaded = false;
   void Storage.getItem(PREFERENCES).then((saved) => {
     const prefs: Partial<Preferences> = saved ? JSON.parse(saved) : {};
     batch(() => {
-      if (typeof prefs.volume === "number") volume.set(prefs.volume);
-      player.setVolume(volume());
+      // A level of 0 was how earlier versions saved a mute: it opens at full volume.
+      if (typeof prefs.volume === "number" && prefs.volume > 0) level.set(Math.min(1, prefs.volume));
+      muted.set(prefs.muted === true);
       if (prefs.shuffle) player.setShuffle(true);
       if (prefs.repeat && prefs.repeat !== "off") player.setRepeat(prefs.repeat);
     });
@@ -145,7 +156,7 @@ export function createStore(player: Player, library: Library) {
   // The player's state ticks several times a second: write only what changed.
   let saved = "";
   effect(() => {
-    const prefs: Preferences = { volume: volume(), shuffle: playerState().shuffle, repeat: playerState().repeat };
+    const prefs: Preferences = { volume: level(), muted: muted(), shuffle: playerState().shuffle, repeat: playerState().repeat };
     const json = JSON.stringify(prefs);
     if (loaded && json !== saved) {
       saved = json;
@@ -213,6 +224,8 @@ export function createStore(player: Player, library: Library) {
     view,
     queueOpen,
     volume,
+    level,
+    muted,
     hideDuplicates,
     folders,
     playlists,
@@ -249,14 +262,21 @@ export function createStore(player: Player, library: Library) {
     /** Whether `toggle` has something to play. */
     canPlay: () => playerState().index >= 0 || (section().kind !== "settings" && tracks().length > 0),
 
+    /** Mutes, or unmutes back to the level there was. */
+    toggleMute: () => muted.update((m) => !m),
+
     setHideDuplicates(hide: boolean) {
       hideDuplicates.set(hide);
       library.setHideDuplicates(hide);
       void Storage.setItem(LIBRARY_PREFERENCES, JSON.stringify({ hideDuplicates: hide }));
     },
+    /** Sets the level; 0 (the slider at its start) mutes and keeps the level there was. */
     setVolume(v: number) {
-      volume.set(v);
-      player.setVolume(v);
+      if (v <= 0) return muted.set(true);
+      batch(() => {
+        level.set(Math.min(1, v));
+        muted.set(false);
+      });
     },
     toggleShuffle: () => player.setShuffle(!playerState().shuffle),
     /** Off → all → one → off. */

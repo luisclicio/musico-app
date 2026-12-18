@@ -104,7 +104,7 @@ export function PlayerBar(props: { store: Store; compact: boolean }) {
             icon={volume() === 0 ? "volume-x" : volume() < 0.5 ? "volume-1" : "volume-2"}
             label={volume() === 0 ? "Ativar som" : "Silenciar"}
             onPress={() => {
-              store.setVolume(volume() === 0 ? 1 : 0);
+              store.toggleMute();
             }}
           />
           <Slider

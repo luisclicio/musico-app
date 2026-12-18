@@ -149,7 +149,7 @@ export function NowPlaying(props: { store: Store }) {
         <IconButton
           icon={store.volume() === 0 ? "volume-x" : store.volume() < 0.5 ? "volume-1" : "volume-2"}
           label={store.volume() === 0 ? "Ativar som" : "Silenciar"}
-          onPress={() => store.setVolume(store.volume() === 0 ? 1 : 0)}
+          onPress={() => store.toggleMute()}
         />
         <Slider class="w-36" label="Volume" value={store.volume()} max={1} step={0.01} onChange={(v) => store.setVolume(v)} />
       </View>
