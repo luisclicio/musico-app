@@ -1,5 +1,5 @@
 // The library window: sidebar, the current section and the player bar.
-import { keymap, Text, View, windowSize } from "nsh";
+import { keymap, platform, Text, View, windowSize } from "nsh";
 import type { Library, Player } from "musico-nshm";
 import { Button, Empty, FadeOnChange, IconButton, ListRow, IconSlot, Menu, MenuItem, MenuSeparator, Reveal, SearchField, WindowBar, WindowControls } from "../ui";
 import { ownTitleBar } from "../window";
@@ -7,6 +7,7 @@ import { createStore, type Store } from "../store";
 import { Dialogs, dialog } from "./dialogs";
 import { PlayerBar } from "./PlayerBar";
 import { Settings } from "./Settings";
+import { TuiScreen } from "../tui/TuiScreen";
 import { Sidebar } from "./Sidebar";
 import { TrackList } from "./TrackList";
 import { NowPlaying } from "./NowPlaying";
@@ -186,6 +187,8 @@ function Content(props: { store: Store }) {
 /** The library window, for `player` and `library`. */
 export function LibraryScreen(props: { player: Player; library: Library }) {
   const store = createStore(props.player, props.library);
+  // A terminal gets its own layout over the same store (src/tui).
+  if (platform.idiom === "terminal") return <TuiScreen store={store} />;
   const narrow = () => windowSize().width < NARROW;
 
   keymap.bind("space", () => store.toggle(), { when: "notEditing", overFocused: "pointer" });

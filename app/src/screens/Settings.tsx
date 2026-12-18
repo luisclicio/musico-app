@@ -87,7 +87,7 @@ export function Settings(props: { store: Store }) {
             />
           </Group>
 
-          {platform.desktop ? (
+          {platform.desktop && platform.idiom !== "terminal" ? (
             <Group title="Janela">
               <SwitchRow
                 label="Usar a barra de título do Musico"

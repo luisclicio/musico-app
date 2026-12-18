@@ -89,3 +89,7 @@ nsh Design Guides (`.claude/skills/nsh-design-guides`).
 ### Components gallery (`src/Gallery.tsx`)
 
 It has the same rows as above for each control. It has no screen-level motion of its own.
+
+## Terminal (src/tui)
+
+Nothing moves in a terminal: popups, the help and the now-playing page appear and leave in one frame, and the queue column shows or hides at once. The selection and the playing row are colors and bold, the played part of the position a line of `━` in the accent.

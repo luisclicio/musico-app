@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Musico is a simple, modern music player built with Native Shell (https://nsh.dev, CLI `nsh` 0.10). The first target is Linux desktop (GTK4) and TUI. Windows and Android come later, so layouts must stay responsive.
 
-So far there is a real playback engine, the SQLite library and the library window (desktop GUI). There is no TUI layout, daemon, tray or MPRIS yet.
+So far there is a real playback engine, the SQLite library, the library window (desktop GUI) and its terminal layout (TUI). There is no daemon, tray or MPRIS yet.
 
 - `crates/musico-core`:
   - `playback.rs`: pure rules. `apply(Command)` returns an `Effect` (Load/Pause/Resume/Stop/Upcoming) that the backend must carry out. Shuffle is a play `order` over the queue (`at` is the position in it; `index` stays the queue index); `Repeat::One` replays only at a track's natural end, Next still moves on.
@@ -21,6 +21,7 @@ So far there is a real playback engine, the SQLite library and the library windo
   - `src/ui/`: the styled `ui` layer (one file per family, Lucide icons in `ui/icons/`). Screens import only from `../ui`. `src/Gallery.tsx` shows every component (`nsh run src/Gallery.tsx`).
   - `src/store.ts`: on-screen state; lists are `resource`s refetched when the library's `onChange` bumps a version.
   - `src/screens/`: the library window (`LibraryScreen`, `Sidebar`, `TrackList`, `PlayerBar`, `Settings`, `dialogs`).
+  - `src/tui/`: the terminal layout (`TuiScreen`), which `LibraryScreen` returns when `platform.idiom === "terminal"`. Same store and dialogs; its own keys (the app's selection per pane, not the terminal's focus), bound in components that exist only while no dialog or popup is open.
   - `src/Demo.tsx`: the window on `Player.demo()` and `Library.demo()`, what the headless tests open.
 
 ## nsh skills
@@ -45,8 +46,10 @@ One deliberate deviation: our nshm lives in `crates/` instead of `ext/`, so it c
 - App, run from `app/`:
   - `nsh check`: type-checks the TSX against `.nsh/types/musico-nshm.d.ts`, which is generated from the Rust doc comments.
   - `nsh test`: headless tests (`*.test.tsx`).
+  - `nsh test Tui.test.tsx --target tui`: the terminal layout's tests (headless runs are never a terminal, so they return at once there). A terminal screenshot is a JSON grid of cells.
   - `nsh run`: GTK window. `nsh run --target tui` runs the terminal version.
 - `app/tsconfig.json` excludes `target/`: the libopus CMake build writes a `.ts` dependency file there that `nsh check` would otherwise type-check.
+- In a terminal, nsh draws a pane's border only on a "card": a box whose children are not all controls or texts. Wrap a pane's content in a plain `View` (see `Frame` in `src/tui/TuiScreen.tsx`).
 - Screenshots need a real window (there is no Xvfb): pipe steps into `nsh test src/Demo.tsx --target linux`, e.g. `echo "await app.setColorScheme('dark'); await app.screenshot('/tmp/x.png')" | nsh test src/Demo.tsx --target linux`. Menus are native popups and do not show in them.
 - Headless tests default to a 390 pt viewport, below the 820 pt breakpoint: pass `{ width: 1200, height: 800 }` to `open` for the wide layout.
 - With no cached build, `nsh test` compiles a headless runner at opt-level 3. With every core in parallel it ran out of memory on a 16 GB machine, so `.cargo/config.toml` limits cargo to 4 jobs (it applies to `nsh` builds too).
