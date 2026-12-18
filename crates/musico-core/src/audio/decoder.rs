@@ -1,18 +1,32 @@
 //! Reading audio files with symphonia: their tags and length ([`probe`]) and
 //! their samples as interleaved stereo `f32` ([`Decoder`]).
 
-use std::{fs::File, path::Path, time::Duration};
+use std::{fs::File, path::Path, sync::OnceLock, time::Duration};
 
 use symphonia::core::{
-    codecs::audio::{AudioDecoder, AudioDecoderOptions},
+    codecs::{
+        audio::{AudioDecoder, AudioDecoderOptions},
+        registry::CodecRegistry,
+    },
     errors::Error as SymError,
     formats::{FormatOptions, FormatReader, SeekMode, SeekTo, TrackType, probe::Hint},
     io::MediaSourceStream,
-    meta::{MetadataOptions, StandardTag},
+    meta::{MetadataOptions, StandardTag, StandardVisualKey},
     units::Time,
 };
 
 use crate::playback::Track;
+
+/// Symphonia's codecs plus Opus (libopus), which symphonia lacks.
+fn codecs() -> &'static CodecRegistry {
+    static CODECS: OnceLock<CodecRegistry> = OnceLock::new();
+    CODECS.get_or_init(|| {
+        let mut registry = CodecRegistry::new();
+        symphonia::default::register_enabled_codecs(&mut registry);
+        registry.register_audio_decoder::<symphonia_adapter_libopus::OpusDecoder>();
+        registry
+    })
+}
 
 /// Every decoded frame has two samples.
 pub const CHANNELS: usize = 2;
@@ -31,9 +45,16 @@ fn open(path: &Path) -> Result<Box<dyn FormatReader>, String> {
 
 /// The track a file holds: its tags (the file name when it has no title) and length.
 pub fn probe(path: &Path) -> Result<Track, String> {
+    probe_with_cover(path).map(|(t, _)| t)
+}
+
+/// [`probe`], plus the picture embedded in the file (its front cover when it
+/// names one).
+pub fn probe_with_cover(path: &Path) -> Result<(Track, Option<Box<[u8]>>), String> {
     let mut format = open(path)?;
     let mut title = None;
     let mut artist = None;
+    let mut cover = None;
     if let Some(rev) = format.metadata().skip_to_latest() {
         for tag in &rev.media.tags {
             match &tag.std {
@@ -42,11 +63,13 @@ pub fn probe(path: &Path) -> Result<Track, String> {
                 _ => {}
             }
         }
+        let front = rev.media.visuals.iter().find(|v| v.usage == Some(StandardVisualKey::FrontCover));
+        cover = front.or(rev.media.visuals.first()).map(|v| v.data.clone());
     }
     let track = format.default_track(TrackType::Audio).ok_or_else(|| format!("{}: no audio", path.display()))?;
-    // A codec with no decoder here (Opus) is refused now, not mid-queue.
+    // A codec with no decoder here is refused now, not mid-queue.
     let params = track.codec_params.as_ref().and_then(|p| p.audio()).ok_or_else(|| format!("{}: unknown codec", path.display()))?;
-    symphonia::default::get_codecs()
+    codecs()
         .make_audio_decoder(params, &AudioDecoderOptions::default())
         .map_err(|e| format!("{}: {e}", path.display()))?;
     let duration = match (track.time_base, track.duration) {
@@ -55,7 +78,8 @@ pub fn probe(path: &Path) -> Result<Track, String> {
     }
     .unwrap_or_default();
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    Ok(Track { path: path.to_owned(), title: title.unwrap_or(stem), artist: artist.unwrap_or_default(), duration })
+    let track = Track { path: path.to_owned(), title: title.filter(|t| !t.trim().is_empty()).unwrap_or(stem), artist: artist.unwrap_or_default(), duration };
+    Ok((track, cover))
 }
 
 /// A file being decoded.
@@ -82,7 +106,7 @@ impl Decoder {
             .clone();
         let rate = params.sample_rate.ok_or_else(|| format!("{}: unknown sample rate", path.display()))?;
         let track_id = track.id;
-        let decoder = symphonia::default::get_codecs()
+        let decoder = codecs()
             .make_audio_decoder(&params, &AudioDecoderOptions::default())
             .map_err(|e| format!("{}: {e}", path.display()))?;
         let mut this = Self { format, decoder, track_id, rate, buf: Vec::new(), skip: 0 };

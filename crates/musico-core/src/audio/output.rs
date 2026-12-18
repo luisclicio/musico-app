@@ -140,7 +140,8 @@ fn callback(
         for sample in out.iter_mut() {
             match consumer.pop() {
                 Ok(v) => {
-                    *sample = v * gain;
+                    // Decoders (Opus) may go past full scale: clip it here.
+                    *sample = (v * gain).clamp(-1.0, 1.0);
                     taken += 1;
                 }
                 Err(_) => *sample = 0.0,

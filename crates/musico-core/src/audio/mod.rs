@@ -4,8 +4,8 @@ pub mod decoder;
 pub mod output;
 pub mod scan;
 #[cfg(test)]
-mod wav;
+pub(crate) mod wav;
 
-pub use decoder::{Decoder, probe};
+pub use decoder::{Decoder, probe, probe_with_cover};
 pub use output::Output;
-pub use scan::scan;
+pub use scan::{audio_files, is_audio, scan};
