@@ -10,9 +10,18 @@ const KEY = "musico.window";
 /** The title bar in use: the app's own (default) or the system's. */
 export const titleBarMode = signal<TitleBarMode>("app");
 
-void Storage.getItem(KEY).then((saved) => {
-  if (saved && JSON.parse(saved).titleBar === "system") titleBarMode.set("system");
-});
+/**
+ * Reads the saved mode. The entry awaits it before `mount`, so the window
+ * opens with the right title bar instead of switching once it is read.
+ */
+export async function loadTitleBarMode() {
+  try {
+    const saved = await Storage.getItem(KEY);
+    if (saved && JSON.parse(saved).titleBar === "system") titleBarMode.set("system");
+  } catch {
+    // Unreadable: the default.
+  }
+}
 
 export function setTitleBarMode(mode: TitleBarMode) {
   titleBarMode.set(mode);
