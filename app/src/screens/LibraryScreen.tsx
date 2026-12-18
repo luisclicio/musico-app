@@ -1,7 +1,8 @@
 // The library window: sidebar, the current section and the player bar.
 import { keymap, Text, View, windowSize } from "nsh";
 import type { Library, Player } from "musico-nshm";
-import { Button, Empty, FadeOnChange, IconButton, ListRow, IconSlot, Menu, MenuItem, MenuSeparator, SearchField } from "../ui";
+import { Button, Empty, FadeOnChange, IconButton, ListRow, IconSlot, Menu, MenuItem, MenuSeparator, SearchField, WindowBar, WindowControls } from "../ui";
+import { ownTitleBar } from "../window";
 import { createStore, type Store } from "../store";
 import { Dialogs, dialog } from "./dialogs";
 import { PlayerBar } from "./PlayerBar";
@@ -65,7 +66,7 @@ function Header(props: { store: Store }) {
   };
 
   return (
-    <View class="gap-4 px-6 pb-4 pt-6">
+    <View class={`gap-4 px-6 pb-4 ${ownTitleBar() ? "pt-1" : "pt-6"}`}>
       <View class="flex-row items-center gap-3">
         {s().kind === "folder" && !folderRoot() ? (
           <IconButton
@@ -203,6 +204,11 @@ export function LibraryScreen(props: { player: Player; library: Library }) {
       <View class="min-h-0 flex-1 flex-row">
         <Sidebar store={store} compact={narrow()} />
         <View class="min-w-0 flex-1">
+          {ownTitleBar() ? (
+            <WindowBar class="justify-end">
+              <WindowControls />
+            </WindowBar>
+          ) : null}
           <Header store={store} />
           <Content store={store} />
         </View>

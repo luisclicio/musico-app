@@ -1,6 +1,7 @@
 import { mount } from "nsh";
 import { Window } from "nsh/desktop";
 import { Library, Player } from "musico-nshm";
+import { titleBarOptions } from "./src/window";
 import { LibraryScreen } from "./src/screens/LibraryScreen";
 
 // The engine plays on the sound card from a Rust thread and the library
@@ -10,7 +11,7 @@ const player = new Player();
 const library = new Library();
 
 mount(() => (
-  <Window id="main" title="Musico" minSize={{ width: 360, height: 480 }} defaultSize={{ width: 1180, height: 760 }} restoreBounds>
+  <Window id="main" title="Musico" titleBar={titleBarOptions()} minSize={{ width: 360, height: 480 }} defaultSize={{ width: 1180, height: 760 }} restoreBounds>
     {() => <LibraryScreen player={player} library={library} />}
   </Window>
 ));

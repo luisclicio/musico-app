@@ -1,6 +1,7 @@
 // Settings: the library's folders, and updating the library.
-import { Scroll, Text, View } from "nsh";
+import { platform, Scroll, Text, View } from "nsh";
 import { Button, IconButton, ListRow, IconSlot, SectionTitle, SwitchRow } from "../ui";
+import { setTitleBarMode, titleBarMode } from "../window";
 import type { Store } from "../store";
 import { dialog } from "./dialogs";
 
@@ -55,6 +56,17 @@ export function Settings(props: { store: Store }) {
             onChange={(on) => store.setHideDuplicates(on)}
           />
         </View>
+        {platform.desktop ? (
+          <View class="gap-1">
+            <SectionTitle label="Janela" />
+            <SwitchRow
+              label="Usar a barra de título do Musico"
+              description="Desligado, a janela usa a barra de título do sistema."
+              checked={titleBarMode() === "app"}
+              onChange={(on) => setTitleBarMode(on ? "app" : "system")}
+            />
+          </View>
+        ) : null}
       </View>
     </Scroll>
   );

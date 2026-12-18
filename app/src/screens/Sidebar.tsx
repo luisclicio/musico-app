@@ -1,24 +1,32 @@
 // The sidebar: the library's sections, the playlists, and the scan's progress.
 import { Text, View } from "nsh";
-import { IconButton, NavItem, Progress, SectionTitle } from "../ui";
+import { ownTitleBar } from "../window";
+import { IconButton, NavItem, Progress, SectionTitle, WindowBar } from "../ui";
 import { sameSection, type Section, type Store } from "../store";
 import { dialog } from "./dialogs";
 
 export function Sidebar(props: { store: Store; compact: boolean }) {
   const store = props.store;
   const is = (s: Section) => sameSection(store.section(), s);
+  const brand = () => (
+    <>
+        <View class="size-6 items-center justify-center rounded-(--radius-sm) bg-primary">
+          <Text class="text-xs font-semibold text-primary-foreground">M</Text>
+        </View>
+        {props.compact ? null : <Text class="text-base font-semibold text-sidebar-foreground">Musico</Text>}
+    </>
+  );
   const favorites = () => store.playlists().find((p) => p.favorites);
   return (
     <View
       role="tablist"
       class={`gap-0.5 border-e border-sidebar-border bg-sidebar p-2 ${props.compact ? "w-14" : "w-60"}`}
     >
-      <View class={`flex-row items-center gap-2 pb-3 pt-2 ${props.compact ? "justify-center" : "px-3"}`}>
-        <View class="size-6 items-center justify-center rounded-(--radius-sm) bg-primary">
-          <Text class="text-xs font-semibold text-primary-foreground">M</Text>
-        </View>
-        {props.compact ? null : <Text class="text-base font-semibold text-sidebar-foreground">Musico</Text>}
-      </View>
+      {ownTitleBar() ? (
+        <WindowBar class={`gap-2 pb-1 ${props.compact ? "justify-center" : "px-3"}`}>{brand()}</WindowBar>
+      ) : (
+        <View class={`flex-row items-center gap-2 pb-3 pt-2 ${props.compact ? "justify-center" : "px-3"}`}>{brand()}</View>
+      )}
 
       <NavItem
         label="Todas as faixas"
@@ -87,3 +95,4 @@ export function Sidebar(props: { store: Store; compact: boolean }) {
     </View>
   );
 }
+

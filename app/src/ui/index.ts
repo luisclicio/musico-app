@@ -10,3 +10,4 @@ export { Slider } from "./Slider";
 export { SwitchRow } from "./Switch";
 export { FadeOnChange, SwapIcon } from "./Swap";
 export * as motion from "./motion";
+export { WindowBar, WindowControls } from "./TitleBar";

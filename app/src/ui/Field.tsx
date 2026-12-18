@@ -6,7 +6,7 @@ import { duration, transition } from "./motion";
 
 const pointer = platform.desktop;
 const fieldClass = `flex-row items-center gap-2 rounded-(--radius) border border-input bg-field px-3 ${
-  pointer ? "h-8" : "h-11"
+  pointer ? "min-h-8 py-1" : "min-h-11 py-1"
 } focus-within:border-ring`;
 
 /** A search field: a magnifier, the text, and a clear button once there is text. */

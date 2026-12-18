@@ -88,7 +88,7 @@ export function Button(props: Common & { label: string; icon?: IconName }) {
       tooltip={props.tooltip ? <Hint text={props.tooltip} /> : undefined}
       testID={props.testID}
       accessibilityLabel={props.label}
-      class={`flex-row items-center justify-center gap-2 rounded-(--radius) ${size().pad} ${surfaces[variant()]} ${focus} ${props.class ?? ""}`}
+      class={`flex-row items-center justify-center gap-2 rounded-(--radius) py-1 ${size().pad} ${surfaces[variant()]} ${focus} ${props.class ?? ""}`}
       style={{ minHeight: size().height, ...transition("background-color, opacity, transform", duration.fast, easing.settle) }}
       activeStyle={sink(scale.press)}
     >

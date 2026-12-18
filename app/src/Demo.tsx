@@ -3,13 +3,14 @@
 import { mount } from "nsh";
 import { Window } from "nsh/desktop";
 import { Library, Player } from "musico-nshm";
+import { titleBarOptions } from "./window";
 import { LibraryScreen } from "./screens/LibraryScreen";
 
 const player = Player.demo();
 const library = Library.demo();
 
 mount(() => (
-  <Window id="main" title="Musico">
+  <Window id="main" title="Musico" titleBar={titleBarOptions()}>
     {() => <LibraryScreen player={player} library={library} />}
   </Window>
 ));

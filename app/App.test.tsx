@@ -121,3 +121,11 @@ test("the duplicates setting is kept between launches", async () => {
   await again.waitFor("text:Listas");
   expect(JSON.parse(again.storage()["musico.library"])).toEqual({ hideDuplicates: false });
 });
+
+test("the title bar setting is kept between launches", async () => {
+  // Headless runs are not a desktop: the setting's row is not there.
+  const app = await open("./src/Demo.tsx", { ...wide, storage: { "musico.window": JSON.stringify({ titleBar: "system" }) } });
+  await app.waitFor("text:Maré Alta");
+  expect(app.shows("label:Fechar")).toBe(false);
+  expect(app.storage()["musico.window"]).toBe(JSON.stringify({ titleBar: "system" }));
+});

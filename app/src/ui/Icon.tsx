@@ -37,6 +37,9 @@ import volume1 from "./icons/volume-1.svg";
 import volume2 from "./icons/volume-2.svg";
 import volumeX from "./icons/volume-x.svg";
 import x from "./icons/x.svg";
+import minus from "./icons/minus.svg";
+import square from "./icons/square.svg";
+import copy from "./icons/copy.svg";
 
 const icons = {
   "check": check,
@@ -75,6 +78,9 @@ const icons = {
   "volume-2": volume2,
   "volume-x": volumeX,
   "x": x,
+  "minus": minus,
+  "square": square,
+  "copy": copy,
 };
 
 export type IconName = keyof typeof icons;

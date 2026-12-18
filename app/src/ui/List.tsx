@@ -30,7 +30,7 @@ export function NavItem(props: {
       role="tab"
       testID={props.testID}
       tooltip={props.compact ? <Hint text={props.label} /> : undefined}
-      class={`group flex-row items-center gap-3 rounded-(--radius) ${props.compact ? "justify-center" : "px-3"} ${pointer ? "h-8" : "h-12"} hover:bg-hover active:bg-accent selected:bg-sidebar-accent ${focus}`}
+      class={`group flex-row items-center gap-3 rounded-(--radius) ${props.compact ? "justify-center" : "px-3"} ${pointer ? "min-h-8" : "min-h-12"} py-1 hover:bg-hover active:bg-accent selected:bg-sidebar-accent ${focus}`}
       style={transition("background-color", duration.instant)}
     >
       <Icon name={props.icon} size={16} tone={props.selected ? "brand" : "muted-foreground"} />
@@ -68,7 +68,7 @@ export function ListRow(props: {
       selected={props.selected}
       accessibilityLabel={props.label ?? props.title}
       testID={props.testID}
-      class={`flex-row items-center gap-3 rounded-(--radius) px-3 ${pointer ? "h-12" : "h-14"} hover:bg-hover active:bg-accent selected:bg-brand-tint ${focus}`}
+      class={`flex-row items-center gap-3 rounded-(--radius) px-3 ${pointer ? "min-h-12" : "min-h-14"} py-1 hover:bg-hover active:bg-accent selected:bg-brand-tint ${focus}`}
       style={transition("background-color", duration.instant)}
     >
       {props.leading}
