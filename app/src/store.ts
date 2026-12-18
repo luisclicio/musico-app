@@ -37,6 +37,19 @@ interface Preferences {
 
 const PREFERENCES = "musico.player";
 
+/** The player's saved preferences, read before the window mounts (`loadPreferences`). */
+let saved: Partial<Preferences> | undefined;
+
+/**
+ * Reads the player's preferences; awaited before `mount`, so the volume
+ * slider is made at the saved level. Made at full volume and moved after,
+ * the slider could report the stale full level, which then got saved.
+ */
+export async function loadPreferences() {
+  const json = await Storage.getItem(PREFERENCES);
+  saved = json ? JSON.parse(json) : {};
+}
+
 export function createStore(player: Player, library: Library) {
   const section = signal<Section>({ kind: "all" });
   const query = signal("");
@@ -141,9 +154,7 @@ export function createStore(player: Player, library: Library) {
   /** What plays: 0 while muted, else the level. */
   const volume = computed(() => (muted() ? 0 : level()));
   effect(() => player.setVolume(volume()));
-  let loaded = false;
-  void Storage.getItem(PREFERENCES).then((saved) => {
-    const prefs: Partial<Preferences> = saved ? JSON.parse(saved) : {};
+  const apply = (prefs: Partial<Preferences>) =>
     batch(() => {
       // A level of 0 was how earlier versions saved a mute: it opens at full volume.
       if (typeof prefs.volume === "number" && prefs.volume > 0) level.set(Math.min(1, prefs.volume));
@@ -151,15 +162,20 @@ export function createStore(player: Player, library: Library) {
       if (prefs.shuffle) player.setShuffle(true);
       if (prefs.repeat && prefs.repeat !== "off") player.setRepeat(prefs.repeat);
     });
-    loaded = true;
-  });
+  let loaded = saved !== undefined;
+  if (saved) apply(saved);
+  else
+    void Storage.getItem(PREFERENCES).then((json) => {
+      apply(json ? JSON.parse(json) : {});
+      loaded = true;
+    });
   // The player's state ticks several times a second: write only what changed.
-  let saved = "";
+  let written = "";
   effect(() => {
     const prefs: Preferences = { volume: level(), muted: muted(), shuffle: playerState().shuffle, repeat: playerState().repeat };
     const json = JSON.stringify(prefs);
-    if (loaded && json !== saved) {
-      saved = json;
+    if (loaded && json !== written) {
+      written = json;
       void Storage.setItem(PREFERENCES, json);
     }
   });
