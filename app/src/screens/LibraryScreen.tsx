@@ -5,7 +5,7 @@ import { Button, Empty, FadeOnChange, IconButton, ListRow, IconSlot, Menu, MenuI
 import { ownTitleBar } from "../window";
 import { createStore, type Store } from "../store";
 import { Dialogs, dialog } from "./dialogs";
-import { PlayerBar } from "./PlayerBar";
+import { PlayerBar, type BarSize } from "./PlayerBar";
 import { Settings } from "./Settings";
 import { TuiScreen } from "../tui/TuiScreen";
 import { Sidebar } from "./Sidebar";
@@ -14,8 +14,12 @@ import { NowPlaying } from "./NowPlaying";
 import { QueuePanel } from "./QueuePanel";
 import { clock, count, total } from "./format";
 
-/** Below this width the sidebar keeps only its icons and the player bar its essentials. */
+/** Below this width the sidebar keeps only its icons and the player bar is shorter. */
+const MEDIUM = 1100;
+/** Below this width the player bar keeps its essentials and the queue opens over the list. */
 const NARROW = 820;
+/** Below this width the bar keeps the track, play, next and the now-playing page. */
+const TINY = 520;
 
 
 
@@ -190,6 +194,10 @@ export function LibraryScreen(props: { player: Player; library: Library }) {
   // A terminal gets its own layout over the same store (src/tui).
   if (platform.idiom === "terminal") return <TuiScreen store={store} />;
   const narrow = () => windowSize().width < NARROW;
+  const size = (): BarSize => {
+    const w = windowSize().width;
+    return w < TINY ? "tiny" : w < NARROW ? "narrow" : w < MEDIUM ? "medium" : "full";
+  };
 
   keymap.bind("space", () => store.toggle(), { when: "notEditing", overFocused: "pointer" });
   keymap.bind("mod+f", () => store.open({ kind: "all" }));
@@ -199,7 +207,7 @@ export function LibraryScreen(props: { player: Player; library: Library }) {
     <View class="flex-1 bg-background">
       {/* Under the now-playing page the library stays mounted (its scroll kept), hidden from screen readers. */}
       <View class="min-h-0 flex-1 flex-row" accessibilityElementsHidden={store.view() === "now-playing"}>
-        <Sidebar store={store} compact={narrow()} />
+        <Sidebar store={store} compact={windowSize().width < MEDIUM} />
         <View class="min-w-0 flex-1">
           {ownTitleBar() ? (
             <WindowBar class="justify-end">
@@ -213,16 +221,27 @@ export function LibraryScreen(props: { player: Player; library: Library }) {
           <QueuePanel store={store} />
         </Reveal>
       </View>
-      <PlayerBar store={store} compact={narrow()} />
+      <PlayerBar store={store} size={size()} />
       <Reveal show={store.view() === "now-playing"} from="below" class="absolute inset-0 flex-row bg-stage">
         <NowPlaying store={store} />
         <Reveal show={store.queueOpen() && !narrow()} from="end">
           <QueuePanel store={store} />
         </Reveal>
       </Reveal>
+      {/* Under 820 pt the queue opens over everything, closed by its scrim, its x or Escape. */}
+      {narrow() && store.queueOpen() ? <QueueScrim onClose={() => store.queueOpen.set(false)} /> : null}
+      <Reveal show={narrow() && store.queueOpen()} from="end" class="absolute inset-y-0 right-0 max-w-full bg-background shadow-xl">
+        <QueuePanel store={store} />
+      </Reveal>
       <Dialogs store={store} />
     </View>
   );
+}
+
+/** Behind the overlaid queue: a press or Escape closes it (the key goes with the scrim). */
+function QueueScrim(props: { onClose: () => void }) {
+  keymap.bind("escape", props.onClose);
+  return <View class="absolute inset-0 bg-(--scrim)" onPress={props.onClose} accessibilityLabel="Fechar a fila" />;
 }
 
 export { clock };

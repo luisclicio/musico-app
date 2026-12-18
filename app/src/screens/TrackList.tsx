@@ -1,6 +1,6 @@
 // The tracks of a section: a virtualized list of rows, each with its
 // cover, title, artist, length, a favorite toggle and a menu.
-import { computed, effect, List, reduceMotion, Text, untracked, View, type ListRef } from "nsh";
+import { computed, effect, List, reduceMotion, Text, untracked, View, windowSize, type ListRef } from "nsh";
 import type { LibraryTrack } from "musico-nshm";
 import { Cover, IconButton, PlayingBars, ListRow, Menu, MenuItem, MenuSeparator, Submenu } from "../ui";
 import { FAVORITES, type Store } from "../store";
@@ -15,6 +15,7 @@ import { clock } from "./format";
  */
 export function TrackList(props: { store: Store; tracks: LibraryTrack[]; playlist?: number }) {
   const store = props.store;
+  const tiny = () => windowSize().width < 520;
   let list: ListRef | undefined;
   /** The rows on screen, so a track change scrolls only when its row is not. */
   let visible = new Set<number>();
@@ -70,14 +71,19 @@ export function TrackList(props: { store: Store; tracks: LibraryTrack[]; playlis
           }
           trailing={
             <View class="flex-row items-center gap-1">
-              <Text class="w-12 text-right text-xs tabular-nums text-muted-foreground">{clock(track().duration)}</Text>
-              <IconButton
-                icon={track().favorite ? "heart-filled" : "heart"}
-                label={track().favorite ? "Remover das favoritas" : "Favoritar"}
-                size="sm"
-                selected={track().favorite}
-                onPress={() => void store.toggleFavorite(track().id)}
-              />
+              {/* Under 520 pt the title keeps the room: favorite is in ⋯, the length in the details. */}
+              {tiny() ? null : (
+                <>
+                  <Text class="w-12 text-right text-xs tabular-nums text-muted-foreground">{clock(track().duration)}</Text>
+                  <IconButton
+                    icon={track().favorite ? "heart-filled" : "heart"}
+                    label={track().favorite ? "Remover das favoritas" : "Favoritar"}
+                    size="sm"
+                    selected={track().favorite}
+                    onPress={() => void store.toggleFavorite(track().id)}
+                  />
+                </>
+              )}
               <Menu trigger={<IconButton icon="ellipsis" label={`Ações de ${track().title}`} size="sm" />}>
                 <MenuItem label="Tocar" icon="play" onSelect={() => store.play(props.tracks, index())} />
                 <MenuItem

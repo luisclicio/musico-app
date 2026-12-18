@@ -70,11 +70,56 @@ test("the now-playing page and back", async () => {
   await app.waitFor("text:Todas as faixas · 6");
 });
 
-test("a narrow terminal shows only the list", async () => {
+test("a narrow terminal shows one pane: the list, the sections on Tab, the queue on q", async () => {
   const app = await open("./src/Demo.tsx", { width: 640, height: 480 });
   if (!(await terminal(app))) return;
   await app.waitFor("text:Maré Alta · Lívia Torres");
   expect(app.texts()).not.toContain("Biblioteca");
+  await app.keyboard.press("tab");
+  await app.waitFor("text:Biblioteca");
+  expect(app.texts()).toContain("Configurações");
+  expect(app.shows("text:Maré Alta · Lívia Torres")).toBe(false);
+  await app.keyboard.press("escape");
+  await app.waitFor("text:Maré Alta · Lívia Torres");
+  await app.keyboard.press("enter");
+  await app.keyboard.press("q");
+  await app.waitFor("text:Fila · 5");
+  expect(app.shows("text:Maré Alta · Lívia Torres")).toBe(false);
+});
+
+test("the queue's keys: move with K and J, clear with C", async () => {
+  const app = await open("./src/Demo.tsx", big);
+  if (!(await terminal(app))) return;
+  await app.waitFor("text:Maré Alta · Lívia Torres");
+  await app.keyboard.press("enter");
+  await app.keyboard.press("q");
+  await app.waitFor("text:Fila · 5");
+  await app.keyboard.press("tab");
+  const first = (await lines(app)).find((l) => l.includes(" 1  "))!;
+  await app.keyboard.press("shift+j");
+  await app.wait(300);
+  expect((await lines(app)).find((l) => l.includes(" 1  "))).not.toBe(first);
+  await app.keyboard.press("shift+c");
+  await app.waitFor("text:Fila · 0");
+});
+
+test("the settings open on a comma, and Escape goes back", async () => {
+  const app = await open("./src/Demo.tsx", big);
+  if (!(await terminal(app))) return;
+  await app.waitFor("text:Maré Alta · Lívia Torres");
+  await app.keyboard.press(",");
+  await app.waitFor("text:Pastas da biblioteca");
+  expect((await lines(app)).at(-1)).toContain("próximo controle");
+  // Tab reaches the settings' controls: the folder, then its remove button.
+  await app.keyboard.press("tab");
+  await app.keyboard.press("tab");
+  await app.keyboard.press("enter");
+  await app.waitFor("text:Remover pasta da biblioteca?");
+  await app.keyboard.press("escape");
+  await app.waitFor("text:Remover pasta da biblioteca?", { state: "gone" });
+  await app.keyboard.press("escape");
+  await app.wait(300);
+  expect((await lines(app)).at(-1)).not.toContain("próximo controle");
 });
 
 test("the sidebar's selection skips the group titles", async () => {
@@ -85,7 +130,7 @@ test("the sidebar's selection skips the group titles", async () => {
   await app.keyboard.press("end");
   await app.keyboard.press("enter");
   await app.waitFor("text:Pastas da biblioteca");
-  await app.keyboard.press("tab");
+  await app.keyboard.press("escape"); // in the settings Tab goes through their controls
   await app.keyboard.press("home");
   await app.keyboard.press("enter");
   await app.waitFor("text:Todas as faixas · 6");

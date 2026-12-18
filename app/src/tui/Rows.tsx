@@ -46,6 +46,8 @@ export function Rows<T>(props: {
           <View
             class={`flex-row ${on() ? (props.active ? "bg-primary" : "bg-muted") : ""}`}
             onPress={() => props.onPress(index())}
+            // The app's keys move the selection; Tab skips the rows for the controls (the settings).
+            focusable={false}
           >
             {props.children(item, index, on)}
           </View>

@@ -144,9 +144,28 @@ export function TuiScreen(props: { store: Store }) {
     }
     at.set(to);
   };
-  /** Under 100 columns only the list shows: the sections are on 1-4, the queue on its own. */
+  /** Under 100 columns one pane fills the width: the list, the sections (Tab) or the queue (q). */
   const narrow = () => columns() < 100;
-  const panes = (): Pane[] => (narrow() ? ["main"] : store.queueOpen() ? ["side", "main", "queue"] : ["side", "main"]);
+  const panes = (): Pane[] => (store.queueOpen() ? ["side", "main", "queue"] : ["side", "main"]);
+  const shows = (p: Pane) => !narrow() || pane() === p;
+  /** In the settings the app lets go of Tab, Enter and the arrows: they reach its controls. */
+  const inSettings = () => pane() === "main" && store.section().kind === "settings";
+  const toggleQueue = () => {
+    if (store.queueOpen() && (pane() === "queue" || !narrow())) {
+      store.queueOpen.set(false);
+      if (pane() === "queue") pane.set("main");
+    } else {
+      store.queueOpen.set(true);
+      if (narrow()) pane.set("queue");
+    }
+  };
+  const moveInQueue = (by: number) => {
+    const from = queueAt();
+    const to = from + by;
+    if (pane() !== "queue" || to < 0 || to >= store.upcoming().length) return;
+    store.moveUpcoming(from, to);
+    queueAt.set(to);
+  };
   const cycle = (by: number) => {
     const all = panes();
     pane.set(all[(all.indexOf(pane()) + by + all.length) % all.length]);
@@ -182,9 +201,8 @@ export function TuiScreen(props: { store: Store }) {
   };
 
   /** The library's keys, there only while no dialog or popup has them. */
-  function LibraryKeys() {
-    keymap.bind(
-      {
+  function LibraryKeys(props: { settings?: boolean }) {
+    const listKeys: Record<string, () => void> = {
         up: () => move(-1),
         k: () => move(-1),
         down: () => move(1),
@@ -199,6 +217,10 @@ export function TuiScreen(props: { store: Store }) {
         tab: () => cycle(1),
         "shift+tab": () => cycle(-1),
         space: () => store.toggle(),
+    };
+    keymap.bind(props.settings ? {} : listKeys, { when: "notEditing" });
+    keymap.bind(
+      {
         n: () => store.player.next(),
         p: () => store.player.previous(),
         left: () => store.player.seek(Math.max(0, store.playerState().position - 5)),
@@ -231,10 +253,15 @@ export function TuiScreen(props: { store: Store }) {
         },
         m: playlistMenu,
         "shift+n": () => dialog.set({ kind: "new-playlist", tracks: [] }),
-        q: () => {
-          store.queueOpen.set(!store.queueOpen());
-          if (!store.queueOpen() && pane() === "queue") pane.set("main");
+        q: toggleQueue,
+        "shift+k": () => moveInQueue(-1),
+        "shift+j": () => moveInQueue(1),
+        "shift+c": () => store.clearUpcoming(),
+        ",": () => {
+          open({ kind: "settings" });
+          pane.set("main");
         },
+        o: () => dialog.set({ kind: "add-folder" }),
         t: () => store.current() && store.view.set("now-playing"),
         "shift+/": () => help.set(true),
         "/": () => search?.focus(),
@@ -243,7 +270,8 @@ export function TuiScreen(props: { store: Store }) {
           if (s.kind === "folder" && !store.folders().some((f) => f.path === s.path)) open({ kind: "folder", path: parent(s.path) });
         },
         escape: () => {
-          if (store.query()) store.query.set("");
+          if (props.settings || (narrow() && pane() !== "main")) pane.set(props.settings ? "side" : "main");
+          else if (store.query()) store.query.set("");
         },
         1: () => sectionAt(1),
         2: () => sectionAt(2),
@@ -265,8 +293,8 @@ export function TuiScreen(props: { store: Store }) {
         <NowPlayingTui store={store} />
       ) : (
         <View class="min-h-0 flex-1 flex-row">
-          {narrow() ? null : (
-          <Frame title="" active={pane() === "side"} class="w-56">
+          {!shows("side") ? null : (
+          <Frame title={narrow() ? "Seções" : ""} active={pane() === "side"} class={narrow() ? "min-w-0 flex-1" : "w-56"}>
             <Rows
               label="Biblioteca"
               items={side()}
@@ -296,8 +324,11 @@ export function TuiScreen(props: { store: Store }) {
             </Rows>
           </Frame>
           )}
+          {!shows("main") ? null : (
           <Frame title={store.section().kind === "settings" ? title() : `${title()} · ${tracks().length}`} active={pane() === "main"} class="min-w-0 flex-1">
-            {store.section().kind === "settings" ? (
+            {!store.folders().length && store.section().kind !== "settings" ? (
+              <FirstRun />
+            ) : store.section().kind === "settings" ? (
               <Settings store={store} />
             ) : (
               <MainList store={store} items={items()} selected={mainAt()} active={pane() === "main"} onPress={(i) => {
@@ -307,8 +338,9 @@ export function TuiScreen(props: { store: Store }) {
               }} />
             )}
           </Frame>
-          {store.queueOpen() && !narrow() ? (
-            <Frame title={`Fila · ${store.upcoming().length}`} active={pane() === "queue"} class="w-72">
+          )}
+          {store.queueOpen() && shows("queue") ? (
+            <Frame title={`Fila · ${store.upcoming().length}`} active={pane() === "queue"} class={narrow() ? "min-w-0 flex-1" : "w-72"}>
               {store.current() ? (
                 <Text class="font-bold text-primary" style={{ numberOfLines: 1 }}>{`▸ ${store.current()!.title}`}</Text>
               ) : null}
@@ -337,9 +369,10 @@ export function TuiScreen(props: { store: Store }) {
           ) : null}
         </View>
       )}
+      <Status store={store} />
       {store.view() === "now-playing" && store.current() ? null : <Bar store={store} />}
-      <Footer nowPlaying={store.view() === "now-playing"} narrow={narrow()} />
-      {free() && store.view() !== "now-playing" ? <LibraryKeys /> : null}
+      <Footer keys={store.view() === "now-playing" ? PLAYING_KEYS : inSettings() ? SETTINGS_KEYS : pane() === "queue" ? QUEUE_KEYS : narrow() ? NARROW_KEYS : LIBRARY_KEYS} />
+      {free() && store.view() !== "now-playing" ? inSettings() ? <LibraryKeys settings /> : <LibraryKeys /> : null}
       {help() ? <Help onClose={() => help.set(false)} /> : null}
       {pick() ? <Pick title={pick()!.title} choices={pick()!.choices} onClose={() => pick.set(null)} /> : null}
       <Dialogs store={store} />
@@ -386,6 +419,7 @@ function Tabs(props: { store: Store; side: SideEntry[]; searchRef: (r: InputRef)
         class="w-[200px] text-foreground"
         value={store.query()}
         placeholder="buscar"
+        focusable={false}
         accessibilityLabel="Buscar"
         onChange={(e: { value: string }) => {
           store.query.set(e.value);
@@ -514,26 +548,74 @@ const LIBRARY_KEYS: [string, string][] = [
 ];
 const PLAYING_KEYS: [string, string][] = [
   ["espaço", "pausar"],
-  ["n", "próxima"],
-  ["p", "anterior"],
+  ["n p", "faixa"],
   ["← →", "5 s"],
-  ["s", "aleatório"],
-  ["r", "repetir"],
+  ["+ -", "volume"],
+  ["s r", "modos"],
   ["esc", "voltar"],
 ];
 
 const NARROW_KEYS: [string, string][] = [
   ["espaço", "tocar"],
-  ["n", "próx."],
-  ["f", "fav."],
+  ["tab", "seções"],
+  ["q", "fila"],
   ["/", "buscar"],
   ["?", "ajuda"],
 ];
+const QUEUE_KEYS: [string, string][] = [
+  ["enter", "tocar"],
+  ["x", "tirar"],
+  ["K J", "mover"],
+  ["C", "limpar"],
+  ["q", "fechar"],
+];
+const SETTINGS_KEYS: [string, string][] = [
+  ["tab", "próximo controle"],
+  ["enter", "ativar"],
+  ["o", "adicionar pasta"],
+  ["esc", "voltar"],
+  ["?", "ajuda"],
+];
 
-function Footer(props: { nowPlaying: boolean; narrow: boolean }) {
+/** One line over the player while something needs saying: a scan's progress or what went wrong. */
+function Status(props: { store: Store }) {
+  const scan = props.store.scan;
+  const bar = () => {
+    const share = scan().total ? scan().done / scan().total : 0;
+    const filled = Math.round(share * 24);
+    return "█".repeat(filled) + "░".repeat(24 - filled);
+  };
+  return (
+    <>
+      {props.store.notice() ? (
+        <Text class="px-1 text-destructive" style={{ numberOfLines: 1 }}>{`! ${props.store.notice()}`}</Text>
+      ) : scan().scanning ? (
+        <Text class="px-1 text-primary" style={{ numberOfLines: 1 }} testID="scan">
+          {`⟳ varrendo  ${bar()}  ${scan().done}/${scan().total}`}
+        </Text>
+      ) : null}
+    </>
+  );
+}
+
+/** With no folder included: what to do first. */
+function FirstRun() {
+  return (
+    <View class="gap-1 px-1 pt-1">
+      <Text class="font-bold text-foreground">Nenhuma pasta incluída</Text>
+      <Text class="text-muted-foreground">Inclua uma pasta de músicas: ela e as subpastas são varridas e acompanhadas.</Text>
+      <Text>
+        <Text class="bg-muted font-bold text-foreground"> o </Text>
+        <Text class="text-muted-foreground"> adicionar pasta</Text>
+      </Text>
+    </View>
+  );
+}
+
+function Footer(props: { keys: [string, string][] }) {
   return (
     <View class="flex-row overflow-hidden">
-      {(props.nowPlaying ? PLAYING_KEYS : props.narrow ? NARROW_KEYS : LIBRARY_KEYS).map(([k, label]) => (
+      {props.keys.map(([k, label]) => (
         <Text class="shrink-0" style={{ numberOfLines: 1 }}>
           <Text class="bg-muted font-bold text-foreground">{` ${k} `}</Text>
           <Text class="text-muted-foreground">{` ${label}  `}</Text>
@@ -553,10 +635,12 @@ const HELP: [string, string][] = [
   ["a", "adicionar à playlist"],
   ["i", "detalhes da faixa"],
   ["x", "tirar da playlist ou da fila"],
+  ["K  J  C", "mover na fila / limpar a fila"],
   ["enter", "tocar a faixa selecionada"],
   ["↑ ↓  j k", "mover a seleção"],
   ["tab", "trocar de painel"],
   ["1 2 3 4", "faixas, pastas, favoritas, playlists"],
+  [",  o", "configurações / adicionar pasta"],
   ["/", "buscar"],
   ["q", "mostrar a fila"],
   ["t", "tocando agora"],
@@ -638,6 +722,10 @@ function NowPlayingTui(props: { store: Store }) {
       s: () => store.toggleShuffle(),
       r: () => store.cycleRepeat(),
       f: () => store.current() && void store.toggleFavorite(store.current()!.id),
+      plus: () => store.setVolume(Math.min(1, store.level() + 0.05)),
+      "shift+plus": () => store.setVolume(Math.min(1, store.level() + 0.05)),
+      minus: () => store.setVolume(Math.max(0.05, store.level() - 0.05)),
+      0: () => store.toggleMute(),
       up: () => at.set(Math.max(0, at() - 1)),
       down: () => at.set(Math.min(store.upcoming().length - 1, at() + 1)),
       enter: () => {
@@ -648,10 +736,12 @@ function NowPlayingTui(props: { store: Store }) {
     { when: "notEditing" },
   );
   const t = () => store.current()!;
+  const wide = () => columns() >= 100;
   const st = () => store.playerState();
   return (
-    <View class="min-h-0 flex-1 flex-row gap-6 px-8 pt-8">
-      {store.largeCover() || t().cover ? (
+    <View class={`min-h-0 flex-1 flex-row ${wide() ? "gap-6 px-8 pt-8" : "px-2 pt-2"}`}>
+      {/* Under 100 columns the cover leaves the room to the track and what comes next. */}
+      {!wide() ? null : store.largeCover() || t().cover ? (
         <Image src={`file://${store.largeCover() || t().cover}`} style={{ width: 320, height: 320, objectFit: "cover" }} />
       ) : (
         <View class="h-[320px] w-[320px] items-center justify-center bg-muted">
@@ -666,7 +756,7 @@ function NowPlayingTui(props: { store: Store }) {
         <Text class="text-muted-foreground">{t().artist || " "}</Text>
         <Text class="text-muted-foreground" style={{ numberOfLines: 1 }}>{tilde(t().path)}</Text>
         <Text>{" "}</Text>
-        <Progress store={store} width={Math.max(10, columns() - 68)} />
+        <Progress store={store} width={Math.max(10, columns() - (wide() ? 68 : 16))} />
         <Text>{" "}</Text>
         <Text class="text-muted-foreground">
           {`${st().shuffle ? "⤨ aleatório: sim" : "⤨ aleatório: não"}   ↻ repetir: ${

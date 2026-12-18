@@ -219,3 +219,24 @@ test("a muted player opens muted, an old saved 0 opens at full volume", async ()
   const old = await open("./src/Demo.tsx", { ...wide, storage: { "musico.player": JSON.stringify({ volume: 0, shuffle: false, repeat: "off" }) } });
   await old.waitFor("label:Silenciar");
 });
+
+test("a narrow window keeps the queue: it opens over the list and Escape closes it", async () => {
+  const app = await open("./src/Demo.tsx", { width: 700, height: 700 });
+  await app.press("label:Avenida Sul, Os Paralelos");
+  await app.press("label:Fila");
+  await app.waitFor("text:A seguir");
+  await app.keyboard.press("escape");
+  await app.waitFor("text:A seguir", { state: "gone" });
+});
+
+test("the tiny bar's track opens the page with every control", async () => {
+  const app = await open("./src/Demo.tsx", { width: 400, height: 760 });
+  await app.press("label:Avenida Sul, Os Paralelos");
+  expect(app.shows("label:Posição")).toBe(false);
+  await app.press("label:Tocando agora: Avenida Sul");
+  await app.waitFor("id:now-playing");
+  for (const control of ["Posição", "Volume", "Aleatório", "Repetir tudo", "Favoritar"]) {
+    expect(app.shows(`id:now-playing >> label:${control}`)).toBe(true);
+  }
+});
+

@@ -32,6 +32,14 @@ nsh Design Guides (`.claude/skills/nsh-design-guides`).
 - **The `ui` layer:** `src/ui/`. Screens import only from there. `src/Gallery.tsx` shows every component in every
   variant (`nsh run src/Gallery.tsx`).
 
+## Small windows (`.ui-studio` `compact`, `narrow`, `tiny`)
+
+No control leaves the screen without a path to it.
+- From 1100 pt: the full sidebar and player bar.
+- 820 to 1100 pt: the icon rail; the bar keeps every control, its seek and volume shorter.
+- Under 820 pt: the bar is a thin progress line over the track (it opens Tocando agora), heart, previous, play, next, queue and expand. Seek, volume, shuffle and repeat are on the now-playing page. The queue opens over everything, from the end, over a scrim that closes it (so does Escape).
+- Under 520 pt: the bar keeps the track, play, next and expand; rows drop the heart and the length (in ⋯ and the details).
+
 ## Motion tokens (`src/ui/motion.ts`)
 
 | Token | Value | Used for |
@@ -93,3 +101,5 @@ It has the same rows as above for each control. It has no screen-level motion of
 ## Terminal (src/tui)
 
 Nothing moves in a terminal: popups, the help and the now-playing page appear and leave in one frame, and the queue column shows or hides at once. The selection and the playing row are colors and bold, the played part of the position a line of `━` in the accent.
+
+Under 100 columns one pane fills the width: the list, the sections on Tab (every playlist and Configurações), the queue on q. In the settings Tab, Enter and the arrows reach their controls (the rows are `focusable={false}`) and Escape goes back to the sections. A line over the player shows a scan's progress or an error; with no folder the list says to press o.
