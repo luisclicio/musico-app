@@ -5,7 +5,8 @@
       "radius": "7px",
       "radius-card": "12px",
       "radius-sm": "4px",
-      "scrim": "rgba(0,0,0,0.45)"
+      "scrim": "rgba(0,0,0,0.45)",
+      "font-sans": "Adwaita Sans"
     },
     "light": {
       "background": "#f6f6f9",
