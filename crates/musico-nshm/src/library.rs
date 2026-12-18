@@ -210,6 +210,21 @@ impl Library {
         }
     }
 
+    /// Asks the user for a folder with the system's dialog (the XDG desktop
+    /// portal), starting in `start`; resolves with its path, or an empty
+    /// string when they cancel or no dialog is available.
+    pub async fn pick_folder(start: String) -> String {
+        blocking(move || {
+            let mut dialog = rfd::FileDialog::new().set_title("Adicionar pasta à biblioteca");
+            if !start.is_empty() {
+                dialog = dialog.set_directory(&start);
+            }
+            dialog.pick_folder().map(|p| path_string(&p)).unwrap_or_default()
+        })
+        .await
+        .unwrap_or_default()
+    }
+
     /// The included folders.
     pub async fn folders(this: Instance<Self>) -> Result<Vec<LibraryFolder>, String> {
         run(&this, |l| {

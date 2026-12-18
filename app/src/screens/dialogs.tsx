@@ -1,8 +1,8 @@
 // The library window's dialogs: naming a playlist, deleting one, adding and
 // removing a folder. One is open at a time; the store of dialogs says which.
-import { signal } from "nsh";
-import { Player } from "musico-nshm";
-import { Dialog, TextField } from "../ui";
+import { platform, signal } from "nsh";
+import { Library, Player } from "musico-nshm";
+import { Button, Dialog, TextField } from "../ui";
 import type { Store } from "../store";
 
 export type DialogRequest =
@@ -19,6 +19,7 @@ export function Dialogs(props: { store: Store }) {
   const name = signal("");
   const path = signal("");
   const error = signal("");
+  const picking = signal(false);
   const close = () => dialog.set(null);
 
   return (
@@ -114,6 +115,23 @@ export function Dialogs(props: { store: Store }) {
                 }}
                 onSubmit={() => void submit()}
               />
+              {platform.idiom === "terminal" ? null : (
+                <Button
+                  label="Escolher pasta…"
+                  icon="folder-open"
+                  class="self-start"
+                  busy={picking()}
+                  onPress={async () => {
+                    picking.set(true);
+                    const picked = await Library.pickFolder(path());
+                    picking.set(false);
+                    if (picked) {
+                      path.set(picked);
+                      error.set("");
+                    }
+                  }}
+                />
+              )}
             </Dialog>
           );
         }}
