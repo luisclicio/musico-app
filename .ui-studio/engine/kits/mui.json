@@ -1,0 +1,4 @@
+{"name": "Material UI", "control": {"xs": 26, "sm": 30, "md": 36, "lg": 42}, "text": {"xs": 12, "sm": 13, "md": 14, "lg": 15},
+ "radius": {"control": 4, "card": 4, "overlay": 4, "badge": 16, "check": 2, "chip": 16},
+ "button": {"weight": "m", "shadow": "sm", "default": "outline"}, "input": {"fill": null, "stroke": "borderStrong", "label": [12, "r"]},
+ "tabs": "underline", "segmented": "outline", "badge": "soft", "switch": [34, 14], "card": {"shadow": "sm"}}

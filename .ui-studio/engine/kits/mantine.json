@@ -1,0 +1,4 @@
+{"name": "Mantine", "control": {"xs": 28, "sm": 34, "md": 40, "lg": 48}, "text": {"xs": 12, "sm": 13, "md": 14, "lg": 15},
+ "radius": {"control": 8, "card": 12, "overlay": 14, "badge": 6, "check": 5, "chip": 999},
+ "button": {"weight": "m", "shadow": "sm", "default": "outline"}, "input": {"fill": "surface", "stroke": "borderStrong", "label": [13, "m"]},
+ "tabs": "underline", "segmented": "trough", "badge": "soft", "switch": [34, 20], "card": {"shadow": null}}

@@ -1,0 +1,4 @@
+{"name": "Ant Design", "control": {"xs": 24, "sm": 24, "md": 32, "lg": 40}, "text": {"xs": 12, "sm": 13, "md": 14, "lg": 16},
+ "radius": {"control": 6, "card": 8, "overlay": 8, "badge": 4, "check": 4, "chip": 4},
+ "button": {"weight": "r", "shadow": "sm", "default": "outline"}, "input": {"fill": "surface", "stroke": "borderStrong", "label": [14, "r"]},
+ "tabs": "underline", "segmented": "trough", "badge": "outline", "switch": [44, 22], "card": {"shadow": null}}

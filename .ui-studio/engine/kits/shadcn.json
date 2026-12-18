@@ -1,0 +1,4 @@
+{"name": "shadcn/ui", "control": {"xs": 28, "sm": 32, "md": 36, "lg": 40}, "text": {"xs": 12, "sm": 13, "md": 14, "lg": 14},
+ "radius": {"control": 6, "card": 12, "overlay": 10, "badge": 999, "check": 4, "chip": 999},
+ "button": {"weight": "m", "shadow": "sm", "default": "outline"}, "input": {"fill": null, "stroke": "border", "label": [14, "m"]},
+ "tabs": "pill", "segmented": "trough", "badge": "solid-soft", "switch": [32, 18], "card": {"shadow": "sm"}}
