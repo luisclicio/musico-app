@@ -229,3 +229,25 @@ fn an_unreadable_file_is_tried_again_only_once_it_changes() {
     let left: i64 = f.lib.db.query_row("SELECT COUNT(*) FROM unreadable", [], |r| r.get(0)).unwrap();
     assert_eq!(left, 0);
 }
+
+#[test]
+fn duplicates_are_the_same_song_and_keep_the_copy_with_a_cover() {
+    let t = |id, title: &str, artist: &str, ms, cover: bool| LibraryTrack {
+        id,
+        path: format!("/m/{id}").into(),
+        title: title.into(),
+        artist: artist.into(),
+        duration: Duration::from_millis(ms),
+        favorite: false,
+        cover: cover.then(|| PathBuf::from("/c.jpg")),
+    };
+    let tracks = vec![
+        t(1, "Take You Down", "ILLENIUM", 221_000, false),
+        t(2, "take you down", "Illenium", 221_400, true),
+        t(3, "Take You Down", "ILLENIUM", 300_000, false),
+        t(4, "Maré", "", 100_000, false),
+        t(5, "Mare", "", 100_900, false),
+    ];
+    let ids: Vec<_> = without_duplicates(tracks).iter().map(|t| t.id).collect();
+    assert_eq!(ids, [2, 3, 4], "2 has the cover; 3 is another length; 5 copies 4");
+}

@@ -1,6 +1,6 @@
 // Settings: the library's folders, and updating the library.
 import { Scroll, Text, View } from "nsh";
-import { Button, IconButton, ListRow, IconSlot, SectionTitle } from "../ui";
+import { Button, IconButton, ListRow, IconSlot, SectionTitle, SwitchRow } from "../ui";
 import type { Store } from "../store";
 import { dialog } from "./dialogs";
 
@@ -45,6 +45,15 @@ export function Settings(props: { store: Store }) {
               onPress={() => void store.rescan()}
             />
           </View>
+        </View>
+        <View class="gap-1">
+          <SectionTitle label="Listas" />
+          <SwitchRow
+            label="Não mostrar músicas repetidas"
+            description="Cópias da mesma música (mesmo título, artista e duração) aparecem uma vez só; fica a que tem capa. Playlists e favoritas mostram tudo."
+            checked={store.hideDuplicates()}
+            onChange={(on) => store.setHideDuplicates(on)}
+          />
         </View>
       </View>
     </Scroll>

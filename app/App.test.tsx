@@ -107,3 +107,17 @@ test("shuffle and repeat show their state and survive a restart", async () => {
   await again.waitFor("label:Desligar aleatório");
   await again.waitFor("label:Não repetir");
 });
+
+test("the duplicates setting is kept between launches", async () => {
+  const app = await open("./src/Demo.tsx", wide);
+  await app.press("label:Configurações");
+  await app.press("label:Não mostrar músicas repetidas");
+  await app.waitFor("text:Listas");
+  const saved = app.storage();
+  expect(JSON.parse(saved["musico.library"])).toEqual({ hideDuplicates: true });
+  const again = await open("./src/Demo.tsx", { ...wide, storage: saved });
+  await again.press("label:Configurações");
+  await again.press("label:Não mostrar músicas repetidas");
+  await again.waitFor("text:Listas");
+  expect(JSON.parse(again.storage()["musico.library"])).toEqual({ hideDuplicates: false });
+});

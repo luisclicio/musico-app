@@ -4,7 +4,11 @@
 
 use std::{
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, mpsc},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
     thread,
 };
 
@@ -98,6 +102,11 @@ impl From<core::ScanReport> for ScanReport {
     }
 }
 
+/// A list of the library as TSX gets it, without duplicates when `hide` says so.
+fn listed(list: Vec<core::LibraryTrack>, hide: &AtomicBool) -> Vec<LibraryTrack> {
+    tracks(if hide.load(Ordering::Relaxed) { core::without_duplicates(list) } else { list })
+}
+
 fn tracks(list: Vec<core::LibraryTrack>) -> Vec<LibraryTrack> {
     list.into_iter().map(Into::into).collect()
 }
@@ -110,6 +119,8 @@ type Shared = Arc<Mutex<core::Library>>;
 #[class]
 pub struct Library {
     inner: Shared,
+    /// Lists of the library leave out repeated copies of a song.
+    hide_duplicates: Arc<AtomicBool>,
     watcher: Arc<Mutex<Option<Watcher>>>,
     events: UnboundedSender<LibraryChange>,
     inbox: Option<UnboundedReceiver<LibraryChange>>,
@@ -180,7 +191,7 @@ impl Library {
                 })
                 .expect("spawn the library watcher thread");
         }
-        let this = Self { inner, watcher, events, inbox: Some(inbox), listeners: Vec::new() };
+        let this = Self { inner, hide_duplicates: Arc::default(), watcher, events, inbox: Some(inbox), listeners: Vec::new() };
         this.watch_folders();
         this
     }
@@ -273,14 +284,24 @@ impl Library {
         Ok(report.into())
     }
 
+    /// Leaves repeated copies of a song (the same title and artist, lengths a
+    /// second apart at most) out of `tracks`, `tracksIn` and `search`, keeping
+    /// the copy with a cover; playlists and favorites keep every track.
+    pub fn set_hide_duplicates(&self, hide: bool) {
+        self.hide_duplicates.store(hide, Ordering::Relaxed);
+        let _ = self.events.send(LibraryChange::default());
+    }
+
     /// Every track, by title.
     pub async fn tracks(this: Instance<Self>) -> Result<Vec<LibraryTrack>, String> {
-        run(&this, |l| l.tracks().map(tracks)).await
+        let hide = this.with(|l| l.hide_duplicates.clone());
+        run(&this, move |l| l.tracks().map(|t| listed(t, &hide))).await
     }
 
     /// The tracks directly in the folder at `path`, by file name.
     pub async fn tracks_in(this: Instance<Self>, path: String) -> Result<Vec<LibraryTrack>, String> {
-        run(&this, move |l| l.tracks_in(Path::new(&path)).map(tracks)).await
+        let hide = this.with(|l| l.hide_duplicates.clone());
+        run(&this, move |l| l.tracks_in(Path::new(&path)).map(|t| listed(t, &hide))).await
     }
 
     /// The folders directly inside `path` that hold tracks.
@@ -297,7 +318,8 @@ impl Library {
     /// Tracks whose title, artist or file name hold every word of `query`,
     /// ignoring case and accents (at most 500).
     pub async fn search(this: Instance<Self>, query: String) -> Result<Vec<LibraryTrack>, String> {
-        run(&this, move |l| l.search(&query).map(tracks)).await
+        let hide = this.with(|l| l.hide_duplicates.clone());
+        run(&this, move |l| l.search(&query).map(|t| listed(t, &hide))).await
     }
 
     /// Adds or removes track `id` from the favorites; whether it is one now.

@@ -448,6 +448,29 @@ impl Library {
     }
 }
 
+/// `tracks` without repeated copies of one song (the same title and artist,
+/// ignoring case and accents, and lengths at most a second apart): of each
+/// group the first with a cover stays, else the first. The order is kept.
+pub fn without_duplicates(tracks: Vec<LibraryTrack>) -> Vec<LibraryTrack> {
+    use std::collections::HashMap;
+    let mut groups: HashMap<(String, String), Vec<usize>> = HashMap::new();
+    let mut keep = vec![true; tracks.len()];
+    for (i, t) in tracks.iter().enumerate() {
+        let copies = groups.entry((search::fold(t.title.trim()), search::fold(t.artist.trim()))).or_default();
+        let twin = copies.iter().copied().find(|&j| tracks[j].duration.abs_diff(t.duration) <= Duration::from_secs(1));
+        match twin {
+            Some(j) if tracks[j].cover.is_none() && t.cover.is_some() => {
+                keep[j] = false;
+                copies.retain(|&k| k != j);
+                copies.push(i);
+            }
+            Some(_) => keep[i] = false,
+            None => copies.push(i),
+        }
+    }
+    tracks.into_iter().zip(keep).filter_map(|(t, k)| k.then_some(t)).collect()
+}
+
 fn playlist_name(name: &str) -> Result<&str> {
     let name = name.trim();
     if name.is_empty() { Err(Error("a playlist needs a name".into())) } else { Ok(name) }

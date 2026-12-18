@@ -7,5 +7,6 @@ export { Icon, type IconName } from "./Icon";
 export { Badge, IconSlot, ListRow, NavItem, SectionTitle, Separator } from "./List";
 export { ContextMenu, Menu, MenuItem, MenuSeparator, Submenu, popupSurface } from "./Menu";
 export { Slider } from "./Slider";
+export { SwitchRow } from "./Switch";
 export { FadeOnChange, SwapIcon } from "./Swap";
 export * as motion from "./motion";

@@ -56,6 +56,16 @@ export function createStore(player: Player, library: Library) {
   void player.listen();
   void library.listen();
 
+  /** Lists of the library leave out repeated copies of a song (kept between launches). */
+  const hideDuplicates = signal(false);
+  const LIBRARY_PREFERENCES = "musico.library";
+  void Storage.getItem(LIBRARY_PREFERENCES).then((saved) => {
+    if (saved && JSON.parse(saved).hideDuplicates) {
+      hideDuplicates.set(true);
+      library.setHideDuplicates(true);
+    }
+  });
+
   /** The volume, from 0 to 1; with shuffle and repeat, kept between launches. */
   const volume = signal(1);
   let loaded = false;
@@ -134,6 +144,7 @@ export function createStore(player: Player, library: Library) {
     notice,
     queue,
     volume,
+    hideDuplicates,
     folders,
     playlists,
     allCount,
@@ -156,6 +167,11 @@ export function createStore(player: Player, library: Library) {
       );
     },
 
+    setHideDuplicates(hide: boolean) {
+      hideDuplicates.set(hide);
+      library.setHideDuplicates(hide);
+      void Storage.setItem(LIBRARY_PREFERENCES, JSON.stringify({ hideDuplicates: hide }));
+    },
     setVolume(v: number) {
       volume.set(v);
       player.setVolume(v);
