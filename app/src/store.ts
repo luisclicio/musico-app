@@ -92,6 +92,25 @@ export function createStore(player: Player, library: Library) {
       upcoming.set(player.upcoming().map((i) => list[i]).filter((t) => t !== undefined));
     });
   });
+  // With musicod another client (the terminal, another window) may replace
+  // the queue: find its tracks in the library, by file.
+  player.onQueue((paths) => {
+    const mine = untracked(queue);
+    if (paths.length === mine.length && paths.every((p, i) => mine[i].path === p)) return;
+    void library.tracks().then((all) => {
+      const byPath = new Map(all.map((t) => [t.path, t]));
+      const name = (p: string) => p.slice(p.lastIndexOf("/") + 1);
+      const list = paths.map(
+        (p, i): LibraryTrack => byPath.get(p) ?? { id: -1 - i, path: p, title: name(p), artist: "", duration: 0, favorite: false, cover: "" },
+      );
+      batch(() => {
+        queue.set(list);
+        playingFrom.set("");
+        upcoming.set(player.upcoming().map((i) => list[i]).filter((t) => t !== undefined));
+      });
+    });
+  });
+
   /** The open section's name, as its page's title says it. */
   const sectionName = () => {
     const sec = section();

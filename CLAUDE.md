@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Musico is a simple, modern music player built with Native Shell (https://nsh.dev, CLI `nsh` 0.10). The first target is Linux desktop (GTK4) and TUI. Windows and Android come later, so layouts must stay responsive.
 
-So far there is a real playback engine, the SQLite library, the library window (desktop GUI) and its terminal layout (TUI). The desktop app runs in the background: closing the window hides it (`App.tsx`, `closeOnPress={false}`, quit mode `explicit`), `src/screens/Background.tsx` sets the tray and its menu and shows a notification when a track starts while the window is away, and the app is single-instance (`nsh.json`). `musico_core::mpris` publishes the real player on MPRIS (media keys, the desktop's media controls). `crates/musicod` and `musico_core::daemon` are the daemon's prototype (protocol, server, client); the app does not use it yet.
+So far there is a real playback engine, the SQLite library, the library window (desktop GUI) and its terminal layout (TUI). The desktop app runs in the background: closing the window hides it (`App.tsx`, `closeOnPress={false}`, quit mode `explicit`), `src/screens/Background.tsx` sets the tray and its menu and shows a notification when a track starts while the window is away, and the app is single-instance (`nsh.json`). `musico_core::mpris` publishes the real player on MPRIS (media keys, the desktop's media controls). The app plays through `musicod` (`crates/musicod`, `musico_core::daemon`): `Player.connect()` starts it on demand and falls back to a player in the process when it cannot; `new Player()` (setting off, or `--no-daemon`) plays in the process. Another client may replace the queue: `Player.onQueue` gives its files and the store finds them in the library. Quitting the app (tray, Q, closing with background off) pauses musicod's music. musicod has no idle exit yet.
 
 - `crates/musico-core`:
   - `playback.rs`: pure rules. `apply(Command)` returns an `Effect` (Load/Pause/Resume/Stop/Upcoming) that the backend must carry out. Shuffle is a play `order` over the queue (`at` is the position in it; `index` stays the queue index); `Repeat::One` replays only at a track's natural end, Next still moves on.
@@ -42,6 +42,8 @@ One deliberate deviation: our nshm lives in `crates/` instead of `ext/`, so it c
 
 ## Commands
 
+The `justfile` at the root has them all (`just` lists them): `just run`, `just tui` (another dev port, so both stay open: `nsh run` ends the previous session on its port), `just test`, `just check`, `just stop` (musicod).
+
 - Core tests: `cargo test -p musico-core`. Run a single test with `cargo test -p musico-core <name>`.
 - Real sound card (ignored by default, plays at volume 0): `cargo test -p musico-core -- --ignored`.
 - Check the bridge: `cargo check -p musico-nshm`.
@@ -52,7 +54,7 @@ One deliberate deviation: our nshm lives in `crates/` instead of `ext/`, so it c
   - `nsh check`: type-checks the TSX against `.nsh/types/musico-nshm.d.ts`, which is generated from the Rust doc comments.
   - `nsh test`: headless tests (`*.test.tsx`).
   - `nsh test Tui.test.tsx --target tui`: the terminal layout's tests (headless runs are never a terminal, so they return at once there). A terminal screenshot is a JSON grid of cells.
-  - `nsh run`: GTK window. `nsh run --target tui` runs the terminal version.
+  - `nsh run`: GTK window. `nsh run --target tui` runs the terminal version. Both use musicod: `nsh` does not build it, so run `cargo build -p musicod` first (and again after changing the core; a running daemon keeps the old code until it is shut down). Without it the app plays in its own process. The `--no-daemon` argument (or the setting) skips it.
 - `app/tsconfig.json` excludes `target/`: the libopus CMake build writes a `.ts` dependency file there that `nsh check` would otherwise type-check.
 - In a terminal, nsh draws a pane's border only on a "card": a box whose children are not all controls or texts. Wrap a pane's content in a plain `View` (see `Frame` in `src/tui/TuiScreen.tsx`).
 - Screenshots need a real window (there is no Xvfb): pipe steps into `nsh test src/Demo.tsx --target linux`, e.g. `echo "await app.setColorScheme('dark'); await app.screenshot('/tmp/x.png')" | nsh test src/Demo.tsx --target linux`. Menus are native popups and do not show in them.

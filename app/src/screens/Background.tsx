@@ -4,6 +4,7 @@
 import { effect, Notifications, untracked } from "nsh";
 import { Application, currentWindow, Tray } from "nsh/desktop";
 import { notifyTracks } from "../background";
+import { quit } from "../quit";
 import type { Store } from "../store";
 import trayIcon from "../assets/tray.svg";
 
@@ -25,7 +26,7 @@ export function Background(props: { store: Store }) {
         { label: "Anterior", disabled: st.index < 0, onSelect: () => store.player.previous() },
         { type: "separator" },
         { label: "Mostrar o Musico", onSelect: bring },
-        { label: "Sair", onSelect: () => Application.quit() },
+        { label: "Sair", onSelect: () => quit(store.player) },
       ],
     });
   });

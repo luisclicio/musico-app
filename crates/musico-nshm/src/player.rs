@@ -1,14 +1,17 @@
-//! `Player`: the engine on a thread of its own, its states forwarded to TSX.
+//! `Player`: the engine, in this process or in `musicod`, its states
+//! forwarded to TSX.
 
 use std::{
-    sync::{Arc, OnceLock},
+    path::PathBuf,
+    sync::{Arc, Mutex, OnceLock},
     time::Duration,
 };
 
 use musico_core::{
     Command, Engine, Repeat, State, Status, Track, audio,
-    mpris::Mpris,
     backend::{AnyBackend, Clock},
+    daemon::{self, Client, Event, Request},
+    mpris::Mpris,
 };
 use nsh_core::prelude::*;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
@@ -97,37 +100,127 @@ fn sample_queue() -> Vec<Track> {
     vec![t("Maré Alta", "Lívia Torres", 238), t("Janela Aberta", "Lívia Torres", 252), t("Concreto e Flor", "Os Paralelos", 201)]
 }
 
-/// The music player: commands go to the engine's thread, state comes back
-/// through `onState` listeners once `listen()` runs.
+/// Where the engine runs.
+enum Link {
+    /// On a thread of this process (`--no-daemon`, the demo).
+    Local(Engine),
+    /// In `musicod`, shared with the other clients.
+    Daemon(Mutex<Client>),
+}
+
+impl Link {
+    fn send(&self, command: Command) {
+        match self {
+            Link::Local(e) => e.send(command),
+            Link::Daemon(c) => {
+                let _ = c.lock().unwrap().send(&Request::Command { command });
+            }
+        }
+    }
+
+    fn set_volume(&self, volume: f32) {
+        match self {
+            Link::Local(e) => e.set_volume(volume),
+            Link::Daemon(c) => {
+                let _ = c.lock().unwrap().send(&Request::Volume { volume });
+            }
+        }
+    }
+}
+
+/// What the engine's side tells `listen()`.
+enum Message {
+    State(State),
+    /// The queue's files: in daemon mode another client may have replaced it.
+    Queue(Vec<String>),
+    /// The daemon went away.
+    Lost,
+}
+
+/// The music player: commands go to the engine (here or in `musicod`), state
+/// comes back through `onState` listeners once `listen()` runs.
 #[class]
 pub struct Player {
-    engine: Engine,
-    states: Option<UnboundedReceiver<State>>,
+    link: Link,
+    messages: Option<UnboundedReceiver<Message>>,
     listeners: Vec<Callback<PlayerState>>,
+    queue_listeners: Vec<Callback<Vec<String>>>,
     last: PlayerState,
     upcoming: Vec<u32>,
+    shared: bool,
+}
+
+/// `musicod`'s program: `$MUSICOD`, else beside this program, else the
+/// workspace's build (`nsh run` runs from `app/`), else on the `PATH`.
+fn musicod_program() -> PathBuf {
+    if let Some(p) = std::env::var_os("MUSICOD") {
+        return p.into();
+    }
+    let mut near: Vec<PathBuf> = Vec::new();
+    if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(PathBuf::from)) {
+        near.push(dir.join("musicod"));
+    }
+    for profile in ["release", "debug"] {
+        near.push(PathBuf::from("../target").join(profile).join("musicod"));
+    }
+    near.into_iter().find(|p| p.is_file()).unwrap_or_else(|| "musicod".into())
 }
 
 #[class]
 impl Player {
-    /// A player on the sound card, with an empty queue.
+    /// A player on the sound card in this process, with an empty queue
+    /// (`--no-daemon`).
     pub fn new() -> Self {
-        Self::with(Vec::new(), || AnyBackend::Output(audio::Output::default()), true)
+        Self::local(Vec::new(), || AnyBackend::Output(audio::Output::default()), true)
     }
 
     /// A silent player with a sample queue, for tests and demos.
     pub fn demo() -> Player {
-        Self::with(sample_queue(), || AnyBackend::Clock(Clock::default()), false)
+        Self::local(sample_queue(), || AnyBackend::Clock(Clock::default()), false)
+    }
+
+    /// The player of `musicod`, started when none runs; shared with the
+    /// other clients (the terminal, another window). Falls back to a player
+    /// in this process when the daemon cannot be reached (`shared` false).
+    pub fn connect() -> Player {
+        match Client::connect_or_start(&daemon::socket_path(), &musicod_program()) {
+            Ok(client) => Self::daemon(client),
+            Err(e) => {
+                eprintln!("musico: musicod unavailable ({e}); playing here");
+                Self::new()
+            }
+        }
+    }
+
+    fn daemon(mut client: Client) -> Player {
+        let (tx, rx) = unbounded_channel();
+        let events = client.events();
+        std::thread::Builder::new()
+            .name("musico-daemon-events".into())
+            .spawn(move || {
+                for event in events {
+                    let message = match event {
+                        Event::State { state } => Message::State(state),
+                        Event::Queue { tracks } => Message::Queue(tracks.iter().map(|t| t.path.display().to_string()).collect()),
+                    };
+                    if tx.send(message).is_err() {
+                        return;
+                    }
+                }
+                let _ = tx.send(Message::Lost);
+            })
+            .expect("spawn the daemon's reader");
+        Player::from_link(Link::Daemon(Mutex::new(client)), rx, true)
     }
 
     /// `mpris`: publish the player on the session bus (the real one, not the demo).
-    fn with(queue: Vec<Track>, backend: impl FnOnce() -> AnyBackend + Send + 'static, mpris: bool) -> Self {
+    fn local(queue: Vec<Track>, backend: impl FnOnce() -> AnyBackend + Send + 'static, mpris: bool) -> Self {
         let (tx, rx) = unbounded_channel();
         // MPRIS needs the engine's remote, so it comes after; the sink finds it here.
         let bus: Arc<OnceLock<Mpris>> = Arc::default();
         let sink_bus = bus.clone();
         let engine = Engine::spawn(queue, Duration::from_millis(250), backend, move |s| {
-            let _ = tx.send(s.clone());
+            let _ = tx.send(Message::State(s.clone()));
             if let Some(m) = sink_bus.get() {
                 m.update(s);
             }
@@ -135,7 +228,25 @@ impl Player {
         if mpris {
             let _ = bus.set(Mpris::spawn(engine.remote()));
         }
-        Player { engine, states: Some(rx), listeners: Vec::new(), last: PlayerState::default(), upcoming: Vec::new() }
+        Player::from_link(Link::Local(engine), rx, false)
+    }
+
+    fn from_link(link: Link, rx: UnboundedReceiver<Message>, shared: bool) -> Player {
+        Player {
+            link,
+            messages: Some(rx),
+            listeners: Vec::new(),
+            queue_listeners: Vec::new(),
+            last: PlayerState::default(),
+            upcoming: Vec::new(),
+            shared,
+        }
+    }
+
+    /// Whether the player is `musicod`'s, shared with other clients.
+    #[getter]
+    pub fn shared(&self) -> bool {
+        self.shared
     }
 
     /// The user's music folder (XDG `MUSIC`, else `~/Music`).
@@ -152,17 +263,17 @@ impl Player {
             .into_iter()
             .map(|t| Track::new(t.path, &t.title, &t.artist, Duration::from_secs_f64(t.duration.max(0.0))))
             .collect();
-        self.engine.send(Command::PlayQueue { tracks, start: start as usize });
+        self.link.send(Command::PlayQueue { tracks, start: start as usize });
     }
 
     /// Plays the queue in a random order, or back in its own order.
     pub fn set_shuffle(&self, on: bool) {
-        self.engine.send(Command::SetShuffle(on));
+        self.link.send(Command::SetShuffle(on));
     }
 
     /// What happens at the end of a track.
     pub fn set_repeat(&self, mode: RepeatMode) {
-        self.engine.send(Command::SetRepeat(match mode {
+        self.link.send(Command::SetRepeat(match mode {
             RepeatMode::Off => Repeat::Off,
             RepeatMode::All => Repeat::All,
             RepeatMode::One => Repeat::One,
@@ -171,7 +282,7 @@ impl Player {
 
     /// From 0 (silent) to 1.
     pub fn set_volume(&self, volume: f64) {
-        self.engine.set_volume(volume as f32);
+        self.link.set_volume(volume as f32);
     }
 
     /// The latest state received.
@@ -185,51 +296,73 @@ impl Player {
         self.listeners.push(listener);
     }
 
+    /// Calls `listener` with the queue's files whenever another client of
+    /// `musicod` replaces it (and on connecting): the app finds its tracks.
+    pub fn on_queue(&mut self, #[args(paths)] listener: Callback<Vec<String>>) {
+        self.queue_listeners.push(listener);
+    }
+
     /// Forwards the engine's states to the listeners until the player is
     /// disposed. Call it once; a second call resolves at once.
     pub async fn listen(this: Instance<Self>) {
-        let Some(mut states) = this.with_mut(|p| p.states.take()) else { return };
-        while let Some(state) = states.recv().await {
-            let upcoming: Vec<u32> = state.upcoming.iter().map(|&i| i as u32).collect();
-            let state = PlayerState::from(&state);
-            this.with_mut(|p| {
-                p.last = state.clone();
-                p.upcoming = upcoming;
-                for listener in &p.listeners {
-                    listener.post(state.clone());
+        let Some(mut messages) = this.with_mut(|p| p.messages.take()) else { return };
+        while let Some(message) = messages.recv().await {
+            match message {
+                Message::State(state) => {
+                    let upcoming: Vec<u32> = state.upcoming.iter().map(|&i| i as u32).collect();
+                    let state = PlayerState::from(&state);
+                    this.with_mut(|p| {
+                        p.last = state.clone();
+                        p.upcoming = upcoming;
+                        for listener in &p.listeners {
+                            listener.post(state.clone());
+                        }
+                    });
                 }
-            });
+                Message::Queue(paths) => this.with_mut(|p| {
+                    for listener in &p.queue_listeners {
+                        listener.post(paths.clone());
+                    }
+                }),
+                Message::Lost => this.with_mut(|p| {
+                    let state = PlayerState { error: "O musicod parou.".into(), ..PlayerState::default() };
+                    p.last = state.clone();
+                    for listener in &p.listeners {
+                        listener.post(state.clone());
+                    }
+                }),
+            }
         }
     }
 
     /// Plays the current track, or the first one.
     pub fn play(&self) {
-        self.engine.send(Command::Play);
+        self.link.send(Command::Play);
     }
 
     /// Pauses.
     pub fn pause(&self) {
-        self.engine.send(Command::Pause);
+        self.link.send(Command::Pause);
     }
 
     /// Plays when paused or stopped, pauses when playing.
     pub fn toggle(&self) {
-        self.engine.send(Command::Toggle);
+        self.link.send(Command::Toggle);
     }
 
     /// Goes to the next track.
     pub fn next(&self) {
-        self.engine.send(Command::Next);
+        self.link.send(Command::Next);
     }
 
     /// Restarts the track, or goes to the previous one in its first 3 seconds.
     pub fn previous(&self) {
-        self.engine.send(Command::Previous);
+        self.link.send(Command::Previous);
     }
 
     /// Jumps to `seconds` into the track.
     pub fn seek(&self, seconds: f64) {
-        self.engine.send(Command::Seek(Duration::from_secs_f64(seconds.max(0.0))));
+        self.link.send(Command::Seek(Duration::from_secs_f64(seconds.max(0.0))));
     }
 
     /// Queue indexes (of the list given to `playQueue`) of the tracks after
@@ -240,16 +373,16 @@ impl Player {
 
     /// Takes the track at `at` in `upcoming()` out of what plays next.
     pub fn remove_upcoming(&self, at: u32) {
-        self.engine.send(Command::RemoveUpcoming(at as usize));
+        self.link.send(Command::RemoveUpcoming(at as usize));
     }
 
     /// Moves the track at `from` in `upcoming()` to `to`.
     pub fn move_upcoming(&self, from: u32, to: u32) {
-        self.engine.send(Command::MoveUpcoming { from: from as usize, to: to as usize });
+        self.link.send(Command::MoveUpcoming { from: from as usize, to: to as usize });
     }
 
     /// Leaves nothing to play after the current track.
     pub fn clear_upcoming(&self) {
-        self.engine.send(Command::ClearUpcoming);
+        self.link.send(Command::ClearUpcoming);
     }
 }

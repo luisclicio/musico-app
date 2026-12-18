@@ -5,7 +5,7 @@
 // keys that matter in the last one.
 import { computed, effect, Image, keymap, signal, Text, untracked, View, windowSize, type InputRef } from "nsh";
 import { Input } from "nsh/base";
-import { Application } from "nsh/desktop";
+import { quit } from "../quit";
 import type { LibraryTrack } from "musico-nshm";
 import { FAVORITES, sameSection, type Section, type Store } from "../store";
 import { dialog, Dialogs } from "../screens/dialogs";
@@ -277,7 +277,7 @@ export function TuiScreen(props: { store: Store }) {
         2: () => sectionAt(2),
         3: () => sectionAt(3),
         4: () => sectionAt(4),
-        "shift+q": () => Application.quit(),
+        "shift+q": () => quit(store.player),
       },
       { when: "notEditing" },
     );
