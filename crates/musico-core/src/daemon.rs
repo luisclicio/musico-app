@@ -55,6 +55,9 @@ pub fn bind(path: &Path) -> io::Result<UnixListener> {
     UnixListener::bind(path)
 }
 
+/// How long a client may keep the daemon waiting to take an event.
+const WRITE_TIMEOUT: Duration = Duration::from_millis(200);
+
 #[derive(Default)]
 struct Shared {
     clients: Vec<UnixStream>,
@@ -120,6 +123,10 @@ where
     thread::spawn(move || {
         for stream in listener.incoming().flatten() {
             let Ok(writer) = stream.try_clone() else { continue };
+            // States go out from the engine's thread: a client that stops
+            // reading (a terminal suspended with Ctrl+Z) is dropped after
+            // this, instead of holding the player up for everyone.
+            let _ = writer.set_write_timeout(Some(WRITE_TIMEOUT));
             {
                 let mut sh = accept_shared.lock().unwrap();
                 let mut hello = line(&Event::Queue { tracks: sh.queue.clone() });
@@ -314,6 +321,24 @@ mod tests {
         }
         assert!(server.is_finished());
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn a_client_that_stops_reading_is_dropped() {
+        let (stuck, _peer) = UnixStream::pair().unwrap();
+        stuck.set_write_timeout(Some(WRITE_TIMEOUT)).unwrap();
+        let mut shared = Shared { clients: vec![stuck], ..Shared::default() };
+        let state = State { title: "x".repeat(1000), ..State::default() };
+        let started = Instant::now();
+        // Enough to fill the socket's buffer many times over.
+        for _ in 0..2000 {
+            shared.broadcast(&Event::State { state: state.clone() });
+            if shared.clients.is_empty() {
+                break;
+            }
+        }
+        assert!(shared.clients.is_empty());
+        assert!(started.elapsed() < Duration::from_secs(2));
     }
 
     #[test]
