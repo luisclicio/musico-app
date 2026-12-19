@@ -12,17 +12,17 @@ from kit import *
 # name, slug, idea, {scheme: (brand, brandHover, brandSoft, brandText, onBrand)}
 OPTIONS = [
     ('Violeta', 'violet', 'Calma e noturna; combina com a capa desfocada e destoa das capas quentes.', {
-        'dark': ('#A99BFF', '#B9AEFF', '#26223F', '#B9AEFF', '#140F33'),
-        'light': ('#7C6CF2', '#6C5BE6', '#ECE9FD', '#5241CC', '#FFFFFF')}),
+        'dark': ('#796CDA', '#9E95E4', '#1A1924', '#9E95E4', '#100D26'),
+        'light': ('#4F40BF', '#4F40BF', '#EDECF4', '#392E8A', '#FFFFFF')}),
     ('Coral', 'coral', 'Quente e enérgica, de player de música; o botão de tocar salta mais.', {
-        'dark': ('#FF8A6B', '#FF9E84', '#3A231D', '#FF9E84', '#2A0E06'),
-        'light': ('#F0704F', '#E35F3E', '#FDE9E3', '#B2401F', '#FFFFFF')}),
+        'dark': ('#DA836C', '#E4A595', '#241B19', '#E4A595', '#26120D'),
+        'light': ('#BF5A40', '#BF5A40', '#F4EDEC', '#8A412E', '#FFFFFF')}),
     ('Aqua', 'aqua', 'Fresca e limpa; perto do lima de hoje, mas menos ácida.', {
-        'dark': ('#5EE0C8', '#7AE7D3', '#183530', '#7AE7D3', '#04201B'),
-        'light': ('#22B39A', '#1BA38B', '#DDF5F0', '#0E7564', '#FFFFFF')}),
+        'dark': ('#6CDAC7', '#95E4D7', '#192422', '#95E4D7', '#0D2622'),
+        'light': ('#40BFA9', '#40BFA9', '#ECF4F2', '#2E8A7A', '#0D2622')}),
     ('Lima', 'lime', 'A cor da galeria do Native Shell, a primeira do app.', {
-        'dark': ('#C4EC6A', '#D0F283', '#2B3424', '#C4EC6A', '#13160C'),
-        'light': ('#B4E04A', '#A6D23C', '#E9F3D3', '#4A840A', '#13160C')}),
+        'dark': ('#BADA6C', '#CDE495', '#212419', '#CDE495', '#1F260D'),
+        'light': ('#9ABF40', '#9ABF40', '#F1F4EC', '#6F8A2E', '#1F260D')}),
 ]
 KEYS = ('brand', 'brandHover', 'brandSoft', 'brandText', 'onBrand')
 

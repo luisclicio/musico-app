@@ -10,7 +10,7 @@ from core import *
 from kit import *
 import icons
 
-LIME, INK, PAPER = '#7AAEFF', '#0A1730', '#F5F7F2'  # LIME: the app's primary (blue since 2026-12-18)
+LIME, INK, PAPER = '#6CA1DA', '#0D1926', '#F5F7F2'  # LIME: the app's primary (blue since 2026-12-18)
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 

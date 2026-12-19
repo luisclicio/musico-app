@@ -12,20 +12,20 @@ type Vars = Record<string, string>;
 /** Each primary in both schemes (the blue is `theme.json`'s own). */
 const palettes: Record<Exclude<PrimaryChoice, "blue">, { light: Vars; dark: Vars }> = {
   violet: {
-    light: { primary: "#7c6cf2", "primary-foreground": "#ffffff", brand: "#5241cc", "brand-tint": "color-mix(in srgb, #7c6cf2 16%, transparent)", stage: "#eeedf6", "chart-1": "#7c6cf2" },
-    dark: { primary: "#a99bff", "primary-foreground": "#140f33", brand: "#b9aeff", stage: "#1a1a24", "chart-1": "#a99bff" },
+    light: { primary: "#4f40bf", "primary-foreground": "#ffffff", brand: "#392e8a", "brand-tint": "color-mix(in srgb, #4f40bf 16%, transparent)", stage: "#edecf4", "chart-1": "#4f40bf" },
+    dark: { primary: "#796cda", "primary-foreground": "#100d26", brand: "#9e95e4", stage: "#1a1924", "chart-1": "#796cda" },
   },
   coral: {
-    light: { primary: "#f0704f", "primary-foreground": "#ffffff", brand: "#b2401f", "brand-tint": "color-mix(in srgb, #f0704f 16%, transparent)", stage: "#f5ede9", "chart-1": "#f0704f" },
-    dark: { primary: "#ff8a6b", "primary-foreground": "#2a0e06", brand: "#ff9e84", stage: "#211a18", "chart-1": "#ff8a6b" },
+    light: { primary: "#bf5a40", "primary-foreground": "#ffffff", brand: "#8a412e", "brand-tint": "color-mix(in srgb, #bf5a40 16%, transparent)", stage: "#f4edec", "chart-1": "#bf5a40" },
+    dark: { primary: "#da836c", "primary-foreground": "#26120d", brand: "#e4a595", stage: "#241b19", "chart-1": "#da836c" },
   },
   aqua: {
-    light: { primary: "#22b39a", "primary-foreground": "#ffffff", brand: "#0e7564", "brand-tint": "color-mix(in srgb, #22b39a 16%, transparent)", stage: "#e8f3f0", "chart-1": "#22b39a" },
-    dark: { primary: "#5ee0c8", "primary-foreground": "#04201b", brand: "#7ae7d3", stage: "#151f1d", "chart-1": "#5ee0c8" },
+    light: { primary: "#40bfa9", "primary-foreground": "#0d2622", brand: "#2e8a7a", "brand-tint": "color-mix(in srgb, #40bfa9 16%, transparent)", stage: "#ecf4f2", "chart-1": "#40bfa9" },
+    dark: { primary: "#6cdac7", "primary-foreground": "#0d2622", brand: "#95e4d7", stage: "#192422", "chart-1": "#6cdac7" },
   },
   lime: {
-    light: { primary: "#b4e04a", "primary-foreground": "#13160c", brand: "#4a840a", "brand-tint": "color-mix(in srgb, #8cc01d 16%, transparent)", stage: "#eef0e6", "chart-1": "#8fc21f" },
-    dark: { primary: "#c4ec6a", "primary-foreground": "#13160c", brand: "#c8f26d", stage: "#1b1f17", "chart-1": "#c8f26d" },
+    light: { primary: "#9abf40", "primary-foreground": "#1f260d", brand: "#6f8a2e", "brand-tint": "color-mix(in srgb, #9abf40 16%, transparent)", stage: "#f1f4ec", "chart-1": "#9abf40" },
+    dark: { primary: "#bada6c", "primary-foreground": "#1f260d", brand: "#cde495", stage: "#212419", "chart-1": "#bada6c" },
   },
 };
 
