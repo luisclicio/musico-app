@@ -96,14 +96,13 @@ Na janela, `espaço` toca e pausa, `Ctrl+F` vai para todas as faixas para buscar
 
 ## Instalação
 
-O Musico ainda não tem pacotes para as distribuições. Gere o pacote para Linux a partir do código (abaixo) e extraia onde quiser:
-
 ```sh
-tar xzf dist/musico-0.1.0-linux-x86_64.tar.gz -C ~/.local/opt
-ln -s ~/.local/opt/musico-0.1.0-linux-x86_64/bin/musico ~/.local/bin/musico
+curl -fsSL https://github.com/luisclicio/musico-app/releases/latest/download/install.sh | sh
 ```
 
-A pasta também traz um arquivo `.desktop` e o ícone em `share/`, para copiar em `~/.local/share` e aparecer no menu de aplicativos.
+Isso instala o Musico para o seu usuário, sem root: o app em `~/.local/share/musico`, o comando `musico` em `~/.local/bin` e um atalho no menu de aplicativos. Rode de novo para atualizar; `sh -s -- --uninstall` remove (a biblioteca e as configurações ficam). Há builds para x86_64 e arm64; os `.tar.gz` também estão na página de [Releases](https://github.com/luisclicio/musico-app/releases).
+
+A janela precisa do GTK 4.14 ou mais novo e do GStreamer, que as distribuições a partir de 2024 têm (Ubuntu 24.04, Debian 13, Fedora 40, Arch). A versão de terminal não precisa de nenhum dos dois.
 
 ```sh
 musico               # a janela
@@ -136,3 +135,7 @@ O `just` lista os outros comandos.
 - `.ui-studio/`: os mockups, gerados a partir de Python.
 
 As capturas vêm da janela de demonstração (`just screenshots`); as faixas nelas são fictícias.
+
+## Licença
+
+[MIT](LICENSE). O app inclui a fonte Figtree, sob a SIL Open Font License.

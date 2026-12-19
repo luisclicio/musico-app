@@ -96,14 +96,13 @@ In the window, `space` plays and pauses, `Ctrl+F` goes to all tracks to search, 
 
 ## Install
 
-Musico is not packaged for distributions yet. Build the Linux package from the source (below), then extract it anywhere:
-
 ```sh
-tar xzf dist/musico-0.1.0-linux-x86_64.tar.gz -C ~/.local/opt
-ln -s ~/.local/opt/musico-0.1.0-linux-x86_64/bin/musico ~/.local/bin/musico
+curl -fsSL https://github.com/luisclicio/musico-app/releases/latest/download/install.sh | sh
 ```
 
-The folder also has a `.desktop` file and the icon in `share/`, to copy into `~/.local/share` for the app menu.
+This installs Musico for your user, with no root: the app in `~/.local/share/musico`, the `musico` command in `~/.local/bin` and an entry in the app menu. Run it again to update; `sh -s -- --uninstall` removes it (your library and settings stay). There are builds for x86_64 and arm64; the `.tar.gz` files are also on the [Releases](https://github.com/luisclicio/musico-app/releases) page.
+
+The window needs GTK 4.14 or later and GStreamer, which distributions from 2024 on have (Ubuntu 24.04, Debian 13, Fedora 40, Arch). The terminal version needs neither.
 
 ```sh
 musico               # the window
@@ -136,3 +135,7 @@ just package    # dist/musico-<version>-linux-<arch>/ and its .tar.gz
 - `.ui-studio/`: the mockups, generated from Python.
 
 The screenshots come from the demo window (`just screenshots`); the tracks in them are fictitious.
+
+## License
+
+[MIT](LICENSE). The app ships the Figtree font, under the SIL Open Font License.

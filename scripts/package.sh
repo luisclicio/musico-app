@@ -55,6 +55,7 @@ sed -e 's/^Exec=.*/Exec=musico/' -e 's/^Categories=.*/Categories=AudioVideo;Audi
 cp "$gui/dev.musico.app.png" "$dest/share/icons/hicolor/256x256/apps/dev.musico.app.png"
 cp "$gui/dev.musico.app.metainfo.xml" "$dest/share/metainfo/"
 cp "$root/app/src/ui/fonts/LICENSE" "$lib/FONT-LICENSE"
+cp "$root/LICENSE" "$dest/LICENSE"
 
 tar -C "$out" -czf "$out/$name.tar.gz" "$name"
 [ -n "${MUSICO_PREBUILT:-}" ] || rm -rf "$work"

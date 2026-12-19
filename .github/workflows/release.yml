@@ -1,0 +1,90 @@
+# Builds Musico for Linux and, on a version tag (v0.1.0), publishes it to
+# GitHub Releases: a .tar.gz per architecture, SHA256SUMS and install.sh
+# (with this repository written in). Run by hand (Actions > Release > Run
+# workflow), it only builds and keeps the files as the run's artifacts.
+#
+# Ubuntu 24.04 is the oldest base nsh 0.10 builds on (GTK 4.14), so the
+# builds run on distributions of 2024 and later.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+env:
+  NSH_VERSION: v0.10.1
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The tag matches the app's version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("app/nsh.json"))["version"])')
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME, but app/nsh.json says $version"; exit 1; }
+
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake pkg-config libgtk-4-dev libasound2-dev \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libgstreamer-plugins-bad1.0-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            app -> target
+
+      - name: nsh
+        run: |
+          curl -fsSL https://nsh.dev/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Check
+        run: |
+          cargo test -p musico-core
+          cd app && nsh check
+
+      - name: Package
+        run: scripts/package.sh dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: musico-${{ runner.arch }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sed "s|@REPO@|$GITHUB_REPOSITORY|g" scripts/install.sh > dist/install.sh
+          (cd dist && sha256sum *.tar.gz > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" --title "Musico ${GITHUB_REF_NAME#v}" --generate-notes

@@ -66,6 +66,8 @@ The `justfile` at the root has them all (`just` lists them): `just screenshots` 
 
 `just package` (`scripts/package.sh`) makes `dist/musico-<version>-linux-<arch>/` and its `.tar.gz`. nsh packages the window (`--target linux`) and the terminal (`--target tui`) as two hosts with the same bundle, so the folder has both in `lib/musico/` beside one `nsh/` and `musicod`, and `bin/musico` picks one: the window, or the terminal with `--tui` or without a display. It takes about 12 minutes (two release builds); `MUSICO_PREBUILT=<dir with linux/ and tui/>` reuses nsh's packages.
 
+Releases: a `v*` tag matching `app/nsh.json`'s version runs `.github/workflows/release.yml`, which builds the `.tar.gz` on Ubuntu 24.04 (the oldest base with GTK 4.14), x86_64 and arm64, and publishes them with `SHA256SUMS` and `install.sh` (`scripts/install.sh`, the repository written in for `@REPO@`). The script installs per user into `~/.local/share/musico/versions/<version>` with a `current` link, links `~/.local/bin/musico` and the `.desktop`; run again, it updates. Try it without GitHub: `MUSICO_DOWNLOAD=file:///dir/with/the/files sh scripts/install.sh --version <v>` (use a throwaway `HOME`).
+
 The terminal host does not read `LANG`: `Player.systemLocale()` reads it and `src/language.ts` applies it there.
 
 ## The TSX ↔ Rust bridge
