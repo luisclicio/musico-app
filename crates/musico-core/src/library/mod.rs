@@ -205,19 +205,32 @@ impl Library {
     /// it as a scan would: a library of fictitious tracks for demos and
     /// tests (nothing is played from it).
     pub fn insert_demo(&mut self, path: &Path, tracks: &[(Track, Option<[u8; 3]>)]) -> Result<FolderId> {
-        // A drawn cover per color: a square with a lighter disc, as the mockups'.
+        // A drawn cover per color: a diagonal gradient of it, a soft sun and
+        // a few horizon lines, so demos and screenshots look like an album.
         let covers: Vec<Option<String>> = tracks
             .iter()
             .map(|(_, color)| {
-                let [r, g, b] = (*color)?;
-                let mut img = image::RgbImage::from_pixel(256, 256, image::Rgb([r, g, b]));
-                let light = |c: u8| c + (255 - c) / 4;
-                for (x, y, p) in img.enumerate_pixels_mut() {
-                    let (dx, dy) = (x as f32 - 128.0, y as f32 - 128.0);
-                    if dx * dx + dy * dy < 70.0 * 70.0 {
-                        *p = image::Rgb([light(r), light(g), light(b)]);
+                let c = (*color)?.map(f32::from);
+                let mix = |a: [f32; 3], b: [f32; 3], t: f32| [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t.clamp(0.0, 1.0));
+                let light = mix(c, [255.0; 3], 0.45);
+                let deep = mix(c, [12.0, 10.0, 28.0], 0.7);
+                let sun = mix(c, [255.0, 248.0, 225.0], 0.75);
+                let img = image::RgbImage::from_fn(256, 256, |x, y| {
+                    let (fx, fy) = (x as f32 / 255.0, y as f32 / 255.0);
+                    let mut p = mix(light, deep, (fx * 0.35 + fy * 0.65).powf(0.9));
+                    // The sun, with a soft glow around it.
+                    let (dx, dy) = (fx - 0.62, fy - 0.42);
+                    let d = (dx * dx + dy * dy).sqrt();
+                    p = mix(p, sun, (1.0 - (d - 0.17) / 0.012).clamp(0.0, 1.0).max(((0.36 - d) / 0.36).clamp(0.0, 1.0).powi(2) * 0.35));
+                    // Horizon lines over the lower third, closer as they near it.
+                    if fy > 0.64 {
+                        let k = ((fy - 0.64) / 0.36).sqrt() * 7.0;
+                        if k.fract() < 0.12 {
+                            p = mix(p, deep, 0.55);
+                        }
                     }
-                }
+                    image::Rgb(p.map(|v| v.round() as u8))
+                });
                 let mut png = std::io::Cursor::new(Vec::new());
                 img.write_to(&mut png, image::ImageFormat::Png).ok()?;
                 self.covers.thumbnail(png.get_ref()).map(|p| key(&p))
