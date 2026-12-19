@@ -5,6 +5,7 @@ import { keepPlaying, loadBackground, useDaemon } from "./src/background";
 import { quit } from "./src/quit";
 import { loadPreferences } from "./src/store";
 import { loadLanguage } from "./src/language";
+import { startUpdates } from "./src/updates";
 import { loadTitleBarMode, titleBarOptions } from "./src/window";
 import { LibraryScreen } from "./src/screens/LibraryScreen";
 
@@ -18,6 +19,7 @@ await loadTitleBarMode();
 await loadLanguage();
 await loadPreferences();
 await loadBackground();
+void startUpdates();
 
 // musicod's player, shared with the terminal, unless the settings or
 // `--no-daemon` say to play in this process.

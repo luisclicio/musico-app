@@ -6,6 +6,7 @@ import { coverAccent, coverBackdrop, primaries, primary, scheme, setCoverAccent,
 import { setTitleBarMode, titleBarMode } from "../window";
 import { keepPlaying, notifyTracks, setKeepPlaying, setNotifyTracks, setUseDaemon, useDaemon } from "../background";
 import { language, setLanguage, type LanguageChoice } from "../language";
+import { autoCheck, check, download, onQuit, restart, setAutoCheck, update, version } from "../updates";
 import type { Store } from "../store";
 import { dialog } from "./dialogs";
 import { count } from "./format";
@@ -163,8 +164,78 @@ export function Settings(props: { store: Store }) {
               />
             </Group>
           ) : null}
+
+          <Group title={tr("settings.updates")}>
+            <SettingRow
+              label={tr("settings.version", { version })}
+              description={updateText()}
+              control={
+                <View class="flex-row items-center gap-2">
+                  {updateActions(props.store)}
+                </View>
+              }
+            />
+            <SwitchRow
+              divided
+              label={tr("settings.autoUpdate")}
+              description={tr("settings.autoUpdateBody")}
+              checked={autoCheck()}
+              onChange={setAutoCheck}
+            />
+          </Group>
         </View>
       </View>
     </Scroll>
   );
+}
+
+/** What the update stands at, under the version. */
+function updateText() {
+  const u = update();
+  switch (u.kind) {
+    case "checking":
+      return tr("settings.updateChecking");
+    case "current":
+      return tr("settings.updateCurrent");
+    case "available":
+      return tr("settings.updateAvailable", { version: u.update.version });
+    case "downloading":
+      return tr("settings.updateDownloading", { version: u.update.version, percent: Math.round(u.share * 100) });
+    case "ready":
+      return tr("settings.updateReady", { version: u.update.version });
+    case "waiting":
+      return tr("settings.updateWaiting", { version: u.update.version });
+    case "error":
+      return tr("settings.updateError", { error: u.message });
+    default:
+      return undefined;
+  }
+}
+
+/** The buttons for where the update stands. */
+function updateActions(store: Store) {
+  const u = update();
+  switch (u.kind) {
+    case "available":
+      return <Button variant="primary" icon="download" label={tr("settings.updateDownload")} onPress={() => void download()} />;
+    case "ready":
+      return (
+        <>
+          <Button variant="ghost" label={tr("settings.updateOnQuit")} onPress={() => void onQuit()} />
+          <Button variant="primary" icon="refresh-cw" label={tr("settings.updateRestart")} onPress={() => void restart(() => store.player.retireDaemon(false))} />
+        </>
+      );
+    case "waiting":
+      return <Button variant="primary" icon="refresh-cw" label={tr("settings.updateRestart")} onPress={() => void restart(() => store.player.retireDaemon(false))} />;
+    default:
+      return (
+        <Button
+          icon="refresh-cw"
+          label={tr("settings.updateCheck")}
+          busy={u.kind === "checking" || u.kind === "downloading"}
+          disabled={u.kind === "checking" || u.kind === "downloading"}
+          onPress={() => void check()}
+        />
+      );
+  }
 }

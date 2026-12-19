@@ -133,7 +133,7 @@ def settings():
     b = left
 
     def section(title, sub=None):
-        s = F(right if title in ('Aparência', 'Janela') else left, title, col=True, fw=True, gap=10)
+        s = F(right if title in ('Aparência', 'Janela', 'Atualizações') else left, title, col=True, fw=True, gap=10)
         T(s, title, 15, 's', C['ink'])
         if sub: T(s, sub, 13, 'r', C['dim'], fw=True)
         return F(s, 'card', col=True, fw=True, r=12, fill=C['surface'], stroke=C['border'], clip=True)
@@ -166,6 +166,10 @@ def settings():
 
     card = section('Janela')
     line(card, 'Usar barra de título própria', 'Desligado, a janela usa a barra de título do sistema.', lambda r: Switch(r, True), last=True)
+
+    card = section('Atualizações')
+    line(card, 'Musico 0.1.0', 'A versão 0.2.0 está disponível.', lambda r: Button(r, 'Baixar', 'primary', icon='download'))
+    line(card, 'Procurar atualizações sozinho', 'Uma vez por dia, no GitHub. A atualização só instala quando você pedir.', lambda r: Switch(r, True), last=True)
 
     card = section('Segundo plano')
     line(card, 'Fechar a janela deixa a música tocando', 'O Musico continua no ícone da bandeja.', lambda r: Switch(r, True))

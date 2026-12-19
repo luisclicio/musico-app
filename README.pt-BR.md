@@ -31,6 +31,7 @@ Feito com [Native Shell](https://nsh.dev) (TSX sobre um núcleo em Rust). Primei
 - Página "Tocando agora" com a capa grande, a fila e todos os controles.
 - O app assume a cor da capa que está tocando, e a capa, desfocada, ilumina o "Tocando agora" e a barra do player. As duas coisas podem ser desligadas.
 - Volume, mudo, aleatório e repetir ficam guardados.
+- Atualiza sozinho: o Musico procura uma versão nova no GitHub uma vez por dia (dá para desligar), baixa quando você pede e instala ao reiniciar ou ao fechar. As atualizações são assinadas.
 
 **Playlists e favoritas**
 - Favorite qualquer faixa; as favoritas são uma playlist que está sempre lá.

@@ -31,6 +31,7 @@ Built with [Native Shell](https://nsh.dev) (TSX on a Rust core). Linux first; Wi
 - A now-playing page with the large cover, the queue and the full controls.
 - The app takes its accent colour from the playing cover, and the cover, blurred, lights the now-playing page and the player bar. Both can be turned off.
 - Volume, mute, shuffle and repeat are remembered.
+- Updates itself: Musico checks GitHub once a day (it can be turned off), downloads the new version when you ask and installs it on restart or when you quit. Updates are signed.
 
 **Playlists and favorites**
 - Favorite any track; favorites are a playlist that is always there.

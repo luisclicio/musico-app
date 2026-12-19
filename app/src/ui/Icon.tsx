@@ -6,6 +6,7 @@ import chevronDown from "./icons/chevron-down.svg";
 import chevronLeft from "./icons/chevron-left.svg";
 import chevronRight from "./icons/chevron-right.svg";
 import disc3 from "./icons/disc-3.svg";
+import download from "./icons/download.svg";
 import ellipsis from "./icons/ellipsis.svg";
 import folder from "./icons/folder.svg";
 import folderOpen from "./icons/folder-open.svg";
@@ -74,6 +75,7 @@ const icons = {
   "play-filled": playFilled,
   "plus": plus,
   "refresh-cw": refreshCw,
+  download,
   "repeat": repeat,
   "repeat-1": repeat1,
   "search": search,

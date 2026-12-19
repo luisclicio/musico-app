@@ -10,5 +10,9 @@
   },
   "theme": "./theme.json",
   "singleInstance": true,
-  "icon": "./assets/icon.svg"
+  "icon": "./assets/icon.svg",
+  "updater": {
+    "github": "luisclicio/musico-app",
+    "publicKey": "0b7z6jVZY3DRwQ6XEmq/RYhnTzGpkRmaSZSRumVwfJg="
+  }
 }

@@ -370,6 +370,17 @@ impl Player {
         }
     }
 
+    /// Asks `musicod` to exit, so the next client starts the newly installed
+    /// one (an app update). Music that plays keeps playing unless `always`
+    /// (quitting the app, which stops its music anyway).
+    pub fn retire_daemon(&self, always: bool) {
+        if let Link::Daemon(c) = &self.link
+            && (always || self.last.status != PlayerStatus::Playing)
+        {
+            let _ = c.lock().unwrap().send(&Request::Shutdown);
+        }
+    }
+
     /// Plays the current track, or the first one.
     pub fn play(&self) {
         self.link.send(Command::Play);
