@@ -155,6 +155,7 @@ export function NowPlaying(props: { store: Store }) {
           onPress={() => store.toggleMute()}
         />
         <Slider class="w-36" label={tr("common.volume")} value={store.volume()} max={1} step={0.01} onChange={(v) => store.setVolume(v)} />
+        <Text class="w-9 text-xs tabular-nums text-muted-foreground" testID="volume-level">{`${Math.round(store.volume() * 100)}%`}</Text>
       </View>
     </View>
   );

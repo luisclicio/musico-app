@@ -149,6 +149,7 @@ export function PlayerBar(props: { store: Store; size: BarSize }) {
           onPress={() => store.toggleMute()}
         />
         <Slider class={props.size === "medium" ? "w-16" : "w-28"} label={tr("common.volume")} value={volume()} max={1} step={0.01} onChange={(v) => store.setVolume(v)} />
+        <Text class="w-9 text-xs tabular-nums text-muted-foreground" testID="volume-level">{`${Math.round(volume() * 100)}%`}</Text>
         <IconButton icon="maximize-2" label={tr("common.nowPlaying")} disabled={idle()} onPress={() => store.view.set("now-playing")} />
       </View>
     </View>
