@@ -1,6 +1,7 @@
 # Builds Musico for Linux and, on a version tag (v0.1.0), publishes it to
-# GitHub Releases: a .tar.gz per architecture, SHA256SUMS and install.sh
-# (with this repository written in). Run by hand (Actions > Release > Run
+# GitHub Releases: a .tar.gz per architecture, SHA256SUMS, install.sh (with
+# this repository written in) and the update manifest the app checks
+# (latest.json, signed with the NSH_UPDATE_KEY secret: `nsh keygen`'s .secret). Run by hand (Actions > Release > Run
 # workflow), it only builds and keeps the files as the run's artifacts.
 #
 # Ubuntu 24.04 is the oldest base nsh 0.10 builds on (GTK 4.14), so the
@@ -80,11 +81,28 @@ jobs:
           path: dist
           merge-multiple: true
 
+      - name: nsh
+        run: |
+          curl -fsSL https://nsh.dev/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Update manifest
+        env:
+          NSH_UPDATE_KEY: ${{ secrets.NSH_UPDATE_KEY }}
+        run: |
+          [ -n "$NSH_UPDATE_KEY" ] || { echo "the NSH_UPDATE_KEY secret is missing"; exit 1; }
+          key=$(mktemp)
+          printf '%s\n' "$NSH_UPDATE_KEY" > "$key"
+          nsh update-manifest dist/*.tar.gz --entry app --key "$key" \
+            --base-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" -o dist
+          rm -f "$key"
+
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sed "s|@REPO@|$GITHUB_REPOSITORY|g" scripts/install.sh > dist/install.sh
           (cd dist && sha256sum *.tar.gz > SHA256SUMS)
+          ls dist
           gh release create "$GITHUB_REF_NAME" dist/* \
             --repo "$GITHUB_REPOSITORY" --title "Musico ${GITHUB_REF_NAME#v}" --generate-notes

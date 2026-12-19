@@ -5,9 +5,9 @@
 #   ... | sh -s -- --version 0.2.0     a given version
 #   ... | sh -s -- --uninstall         removes Musico (keeps your library and settings)
 #
-# Each version goes to ~/.local/share/musico/versions/<version>, `current`
-# points at the one in use and ~/.local/bin/musico at its launcher, so an
-# update swaps one link and the previous version stays until the next one.
+# The app goes to ~/.local/share/musico/app (the folder Musico updates itself
+# in, from its settings), ~/.local/bin/musico points at its launcher and the
+# app menu gets its entry. An update swaps the folder whole.
 # MUSICO_REPO picks another repository (owner/name); MUSICO_DOWNLOAD a folder
 # (URL) with the release's files, for trying the script without GitHub.
 set -eu
@@ -65,9 +65,10 @@ fi
 version="${want#v}"
 case "$version" in ''|*[!0-9A-Za-z.+-]*) fail "no release found (got \"$want\")." ;; esac
 
+app="$home/app"
 current=""
-[ -L "$home/current" ] && current=$(basename "$(readlink "$home/current")")
-if [ "$current" = "$version" ] && [ -x "$home/current/bin/musico" ]; then
+[ -f "$app/nsh/app.json" ] && current=$(sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p' "$app/nsh/app.json" | head -1)
+if [ "$current" = "$version" ] && [ -x "$app/musico" ]; then
   say "Musico $version is already installed."
   exit 0
 fi
@@ -89,22 +90,21 @@ else
 fi
 [ "$got" = "$sum" ] || fail "the download does not match its checksum."
 
-mkdir -p "$home/versions"
+mkdir -p "$home"
 tar -xzf "$work/$name.tar.gz" -C "$work"
-rm -rf "$home/versions/$version"
-mv "$work/$name" "$home/versions/$version"
-ln -sfn "versions/$version" "$home/current.new" && mv -T "$home/current.new" "$home/current"
+[ -x "$work/$name/musico" ] || fail "the archive has no Musico in it."
+# Beside the app first (same filesystem), then two renames.
+rm -rf "$home/app.new" "$home/app.old"
+mv "$work/$name" "$home/app.new"
+[ -d "$app" ] && mv "$app" "$home/app.old"
+mv "$home/app.new" "$app"
+rm -rf "$home/app.old" "$home/versions" "$home/current"   # an earlier layout
 
 mkdir -p "$bin" "$(dirname "$desktop")" "$(dirname "$icon")"
-ln -sfn "$home/current/bin/musico" "$bin/musico"
-sed "s|^Exec=.*|Exec=$bin/musico|" "$home/current/share/applications/dev.musico.app.desktop" > "$desktop"
-cp "$home/current/share/icons/hicolor/256x256/apps/dev.musico.app.png" "$icon"
+ln -sfn "$app/musico" "$bin/musico"
+sed "s|^Exec=.*|Exec=$bin/musico|" "$app/share/applications/dev.musico.app.desktop" > "$desktop"
+cp "$app/share/icons/hicolor/256x256/apps/dev.musico.app.png" "$icon"
 command -v update-desktop-database > /dev/null 2>&1 && update-desktop-database -q "$data/applications" || true
-
-# Keep the version in use and the one before it.
-for old in $(ls -1t "$home/versions"); do
-  [ "$old" = "$version" ] || [ "$old" = "$current" ] || rm -rf "$home/versions/$old"
-done
 
 if [ -n "$current" ]; then
   say "updated $current -> $version."
