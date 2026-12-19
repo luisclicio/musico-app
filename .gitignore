@@ -3,3 +3,6 @@ __pycache__/
 /target/
 .nsh/
 /dist/
+# copied in by `just site` and the Pages workflow
+/site/screenshots/
+/site/Figtree.ttf

@@ -137,6 +137,10 @@ just package    # dist/musico-<version>-linux-<arch>/ and its .tar.gz
 
 The screenshots come from the demo window (`just screenshots`); the tracks in them are fictitious.
 
+## Website
+
+<https://luisclicio.github.io/musico-app/> (`just site` builds it locally).
+
 ## License
 
 [MIT](LICENSE). The app ships the Figtree font, under the SIL Open Font License.

@@ -137,6 +137,10 @@ O `just` lista os outros comandos.
 
 As capturas vêm da janela de demonstração (`just screenshots`); as faixas nelas são fictícias.
 
+## Site
+
+<https://luisclicio.github.io/musico-app/pt-BR/> (`just site` monta localmente).
+
 ## Licença
 
 [MIT](LICENSE). O app inclui a fonte Figtree, sob a SIL Open Font License.

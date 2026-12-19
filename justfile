@@ -93,3 +93,8 @@ package out="dist":
 # The README's screenshots, from the demo window: docs/screenshots/.
 screenshots:
     ./scripts/screenshots.sh
+
+# Serve the landing page on http://127.0.0.1:8000 (copies in the screenshots and the font)
+site:
+    rm -rf site/screenshots && cp -r docs/screenshots site/screenshots && cp app/src/ui/fonts/Figtree.ttf site/
+    python3 -m http.server 8000 --bind 127.0.0.1 --directory site
