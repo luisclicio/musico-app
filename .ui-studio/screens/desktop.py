@@ -133,7 +133,7 @@ def settings():
     b = left
 
     def section(title, sub=None):
-        s = F(right if title in ('Segundo plano', 'Aparência') else left, title, col=True, fw=True, gap=10)
+        s = F(right if title in ('Aparência', 'Janela') else left, title, col=True, fw=True, gap=10)
         T(s, title, 15, 's', C['ink'])
         if sub: T(s, sub, 13, 'r', C['dim'], fw=True)
         return F(s, 'card', col=True, fw=True, r=12, fill=C['surface'], stroke=C['border'], clip=True)
@@ -159,12 +159,14 @@ def settings():
 
     card = section('Aparência')
     line(card, 'Tema', None, lambda r: IconSegmented(r, [('monitor', 'Igual ao sistema'), ('moon', 'Escuro'), ('sun', 'Claro')], 0))
-    line(card, 'Cor de destaque da capa', 'Os controles assumem a cor da capa que está tocando.', lambda r: Switch(r, True), last=True)
+    line(card, 'Idioma', None, lambda r: Select(r, value='Igual ao sistema', w=180, fw=False))
+    line(card, 'Cor do app', None, lambda r: Select(r, value='Azul', w=180, fw=False))
+    line(card, 'Cor de destaque da capa', 'Os controles assumem a cor da capa que está tocando.', lambda r: Switch(r, True))
+    line(card, 'Fundo da capa', 'A capa que está tocando, desfocada, ilumina o Tocando agora e a barra do player.', lambda r: Switch(r, True), last=True)
 
     card = section('Janela')
     line(card, 'Usar barra de título própria', 'Desligado, a janela usa a barra de título do sistema.', lambda r: Switch(r, True), last=True)
 
-    # The first two are in the app; musicod is planned.
     card = section('Segundo plano')
     line(card, 'Fechar a janela deixa a música tocando', 'O Musico continua no ícone da bandeja.', lambda r: Switch(r, True))
     line(card, 'Notificação ao trocar de faixa', None, lambda r: Switch(r, True))

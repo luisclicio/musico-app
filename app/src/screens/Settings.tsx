@@ -1,5 +1,5 @@
 // Settings, in two columns that stack in a narrow window: the library's
-// folders and lists, then the appearance and the window.
+// folders, lists and background, then the appearance and the window.
 import { platform, Scroll, View } from "nsh";
 import { Button, Group, Select, IconButton, IconSlot, ListRow, Segmented, SettingRow, SwitchRow } from "../ui";
 import { coverAccent, coverBackdrop, primaries, primary, scheme, setCoverAccent, setCoverBackdrop, setPrimary, type PrimaryChoice, setScheme, type SchemeChoice } from "../appearance";
@@ -60,6 +60,31 @@ export function Settings(props: { store: Store }) {
               description={tr("settings.hideDuplicatesBody")}
               checked={store.hideDuplicates()}
               onChange={(on) => store.setHideDuplicates(on)}
+            />
+          </Group>
+
+          <Group title={tr("settings.background")}>
+            {platform.desktop && platform.idiom !== "terminal" ? (
+              <>
+                <SwitchRow
+                  label={tr("settings.keepPlaying")}
+                  description={tr("settings.keepPlayingBody")}
+                  checked={keepPlaying()}
+                  onChange={setKeepPlaying}
+                />
+                <SwitchRow
+                  label={tr("settings.notify")}
+                  description={tr("settings.notifyBody")}
+                  checked={notifyTracks()}
+                  onChange={setNotifyTracks}
+                />
+              </>
+            ) : null}
+            <SwitchRow
+              label={tr("settings.daemon")}
+              description={store.player.shared ? tr("settings.daemonBody") : tr("settings.daemonBodyLocal")}
+              checked={useDaemon()}
+              onChange={setUseDaemon}
             />
           </Group>
         </View>
@@ -138,30 +163,6 @@ export function Settings(props: { store: Store }) {
               />
             </Group>
           ) : null}
-          <Group title={tr("settings.background")}>
-            {platform.desktop && platform.idiom !== "terminal" ? (
-              <>
-                <SwitchRow
-                  label={tr("settings.keepPlaying")}
-                  description={tr("settings.keepPlayingBody")}
-                  checked={keepPlaying()}
-                  onChange={setKeepPlaying}
-                />
-                <SwitchRow
-                  label={tr("settings.notify")}
-                  description={tr("settings.notifyBody")}
-                  checked={notifyTracks()}
-                  onChange={setNotifyTracks}
-                />
-              </>
-            ) : null}
-            <SwitchRow
-              label={tr("settings.daemon")}
-              description={store.player.shared ? tr("settings.daemonBody") : tr("settings.daemonBodyLocal")}
-              checked={useDaemon()}
-              onChange={setUseDaemon}
-            />
-          </Group>
         </View>
       </View>
     </Scroll>
