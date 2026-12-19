@@ -58,6 +58,20 @@ test("a track's keys: favorite, add to a playlist, details", async () => {
   await app.waitFor("text:Detalhes da faixa");
 });
 
+test("a new playlist from a track's add menu", async () => {
+  const app = await open("./src/Demo.tsx", pt(big));
+  if (!(await terminal(app))) return;
+  await app.waitFor("text:Maré Alta · Lívia Torres");
+  await app.keyboard.press("a");
+  await app.waitFor("text:+ Nova playlist…");
+  for (let i = 0; i < 12; i++) await app.keyboard.press("down");
+  await app.keyboard.press("enter");
+  await app.waitFor("text:Criar");
+  await app.type("label:Nome", "Estrada");
+  await app.keyboard.press("enter");
+  await app.waitFor("text:Estrada");
+});
+
 test("the sections are on 1 to 4 and the help on ?", async () => {
   const app = await open("./src/Demo.tsx", pt(big));
   if (!(await terminal(app))) return;

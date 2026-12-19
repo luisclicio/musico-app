@@ -683,8 +683,10 @@ function Help(props: { onClose: () => void }) {
 function Pick(props: { title: string; choices: Choice[]; onClose: () => void }) {
   const at = signal(0);
   const run = (i: number) => {
+    // Read the choice before closing: closing clears what the props read.
+    const choice = props.choices[i];
     props.onClose();
-    props.choices[i]?.run();
+    choice?.run();
   };
   keymap.bind({
     up: () => at.set(Math.max(0, at() - 1)),
