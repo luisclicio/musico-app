@@ -17,6 +17,7 @@ layouts responsivos (janela estreita e celular, base da versão Android) e TUI (
 | Tocando agora | Spotify e Apple Music (capa grande, cor e fundo tirados da capa), Amberol (player focado e simples). O fundo é a capa ampliada e desfocada (`filter: blur()`; o blur de fundo o Linux não desenha) sob um véu na cor da página; a barra do player leva um brilho fraco da capa atrás da faixa |
 | Pastas | Rhythmbox e foobar2000 (navegar pela árvore de pastas), Nautilus (trilha de navegação) |
 | TUI | ncspot (painéis e abas numeradas), cmus (fila e lista de atalhos), lazygit (barra de teclas no rodapé) |
+| Landing | herdr.dev (o comando de instalação no topo, com botão de copiar), ghostty.org (o próprio app como imagem principal, sob o título), zed.dev (recursos em cartões curtos de uma frase, e uma seção por tema), Amberol em apps.gnome.org (requisitos e instalação diretos, sem números inventados) |
 | Celular | Spotify e YouTube Music no Android (mini player sobre a barra de abas, fila em sheet) |
 
 ## Páginas e quadros
@@ -36,8 +37,12 @@ layouts responsivos (janela estreita e celular, base da versão Android) e TUI (
   - Telas: tui-library, tui-queue, tui-narrow, tui-folders, tui-favorites, tui-playlist, tui-now-playing, tui-scanning, tui-first-run
   - Pop-ups: tui-help, tui-add-playlist, tui-playlist-new, tui-playlist-menu, tui-playlist-delete
 
+- **06 Landing** (página do GitHub Pages): landing (1440 × 3180), landing-phone (390 × 4110).
+  Topo com o comando de instalação e a janela do app desenhada com as peças do shell; recursos; terminal; instalar; rodapé.
+  Os links (GitHub, versões, âncoras, copiar, English) saem do protótipo: ficam sem destino de propósito.
+
 ## Fluxos
-Desktop (all-tracks), Primeira execução (first-run), Janela estreita (compact), Celular (phone-library), TUI (tui-library).
+Desktop (all-tracks), Primeira execução (first-run), Janela estreita (compact), Celular (phone-library), TUI (tui-library), Landing (landing), Landing no celular (landing-phone).
 
 ## Como reconstruir
 `FIGCRAFT=<caminho do figcraft> ./.ui-studio/build.sh` gera `design.figcraft` e `previews/`.

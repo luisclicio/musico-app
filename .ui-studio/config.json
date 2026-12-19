@@ -37,6 +37,11 @@
       "name": "05 Cor primária",
       "slug": "05-primary",
       "module": "screens.primary"
+    },
+    {
+      "name": "06 Landing",
+      "slug": "06-landing",
+      "module": "screens.landing"
     }
   ],
   "flows": [
@@ -59,6 +64,14 @@
     {
       "name": "TUI",
       "start": "tui-library"
+    },
+    {
+      "name": "Landing",
+      "start": "landing"
+    },
+    {
+      "name": "Landing no celular",
+      "start": "landing-phone"
     }
   ]
 }
