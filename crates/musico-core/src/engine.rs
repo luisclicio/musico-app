@@ -14,7 +14,6 @@ use crate::{
 
 enum Message {
     Command(Command),
-    Volume(f32),
     Shutdown,
 }
 
@@ -39,6 +38,7 @@ impl Engine {
             .spawn(move || {
                 let mut backend = backend();
                 let mut playback = Playback::new(queue);
+                backend.set_volume(playback.state().gain());
                 sink(playback.state());
                 loop {
                     let before = playback.state().clone();
@@ -47,7 +47,6 @@ impl Engine {
                             let effect = playback.apply(c);
                             perform(&mut backend, &playback, effect);
                         }
-                        Ok(Message::Volume(v)) => backend.set_volume(v),
                         Ok(Message::Shutdown) | Err(RecvTimeoutError::Disconnected) => break,
                         Err(RecvTimeoutError::Timeout) => {}
                     }
@@ -70,11 +69,6 @@ impl Engine {
     pub fn send(&self, command: Command) {
         let _ = self.messages.send(Message::Command(command));
     }
-
-    /// From 0 (silent) to 1.
-    pub fn set_volume(&self, volume: f32) {
-        let _ = self.messages.send(Message::Volume(volume.clamp(0.0, 1.0)));
-    }
 }
 
 /// Sends commands to an engine from another thread; it outlives nothing:
@@ -87,11 +81,6 @@ pub struct Remote {
 impl Remote {
     pub fn send(&self, command: Command) {
         let _ = self.messages.send(Message::Command(command));
-    }
-
-    /// From 0 (silent) to 1.
-    pub fn set_volume(&self, volume: f32) {
-        let _ = self.messages.send(Message::Volume(volume.clamp(0.0, 1.0)));
     }
 }
 
@@ -118,6 +107,7 @@ fn perform(backend: &mut impl Backend, playback: &Playback, effect: Effect) {
         Effect::Resume => backend.resume(),
         Effect::Stop => backend.stop(),
         Effect::Upcoming => backend.set_upcoming(playback.upcoming()),
+        Effect::Volume => backend.set_volume(playback.state().gain()),
     }
 }
 

@@ -19,15 +19,13 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Backend, Command, Engine, Remote, State, Track};
+use crate::{Backend, Command, Engine, Remote, Repeat, State, Track};
 
 /// What a client asks.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Request {
     Command { command: Command },
-    /// From 0 (silent) to 1.
-    Volume { volume: f32 },
     /// Stops the daemon (and the music).
     Shutdown,
 }
@@ -53,6 +51,41 @@ pub fn bind(path: &Path) -> io::Result<UnixListener> {
     }
     let _ = std::fs::remove_file(path);
     UnixListener::bind(path)
+}
+
+/// Where `musicod` keeps the player's settings between runs:
+/// `$XDG_STATE_HOME/musico/player.json` (`~/.local/state/…` without it).
+pub fn settings_path() -> Option<PathBuf> {
+    let state = std::env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/state")))?;
+    Some(state.join("musico/player.json"))
+}
+
+/// What the daemon keeps of the player between runs, which every client then shares.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct Settings {
+    volume: u8,
+    muted: bool,
+    shuffle: bool,
+    repeat: Repeat,
+}
+
+impl Settings {
+    fn of(s: &State) -> Self {
+        Self { volume: s.volume, muted: s.muted, shuffle: s.shuffle, repeat: s.repeat }
+    }
+
+    fn load(path: &Path) -> Option<Self> {
+        serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+    }
+
+    fn save(&self, path: &Path) {
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(path, serde_json::to_vec(self).expect("settings serialize"));
+    }
 }
 
 /// How long a client may keep the daemon waiting to take an event.
@@ -88,8 +121,10 @@ pub const IDLE_EXIT: Duration = Duration::from_secs(5 * 60);
 /// Serves clients on `listener` until one asks to shut down, or until it has
 /// had no client and nothing playing for `idle`. `backend` is made on the
 /// engine's thread, as `Engine::spawn` does; `mpris` publishes the player on
-/// the session bus (the real daemon, not tests).
-pub fn serve<B, F>(listener: UnixListener, backend: F, mpris: bool, idle: Duration)
+/// the session bus (the real daemon, not tests). With `settings`, the
+/// volume, mute, shuffle and repeat are read from that file at the start and
+/// written to it when they change.
+pub fn serve<B, F>(listener: UnixListener, backend: F, mpris: bool, idle: Duration, settings: Option<PathBuf>)
 where
     B: Backend,
     F: FnOnce() -> B + Send + 'static,
@@ -100,7 +135,16 @@ where
     let bus: Arc<std::sync::OnceLock<crate::mpris::Mpris>> = Arc::default();
     #[cfg(target_os = "linux")]
     let sink_bus = bus.clone();
+    let kept = settings.as_deref().and_then(Settings::load);
+    let mut written = kept.clone();
     let engine = Engine::spawn(Vec::new(), Duration::from_millis(250), backend, move |s| {
+        if let Some(path) = &settings {
+            let now = Settings::of(s);
+            if written.as_ref() != Some(&now) {
+                now.save(path);
+                written = Some(now);
+            }
+        }
         let mut sh = sink_shared.lock().unwrap();
         sh.state = Some(s.clone());
         sh.broadcast(&Event::State { state: s.clone() });
@@ -109,6 +153,11 @@ where
             m.update(s);
         }
     });
+    if let Some(k) = kept {
+        for command in [Command::SetVolume(k.volume), Command::SetMuted(k.muted), Command::SetShuffle(k.shuffle), Command::SetRepeat(k.repeat)] {
+            engine.send(command);
+        }
+    }
     #[cfg(target_os = "linux")]
     if mpris {
         let _ = bus.set(crate::mpris::Mpris::spawn(engine.remote()));
@@ -192,7 +241,6 @@ fn read_client(stream: UnixStream, shared: &Mutex<Shared>, remote: &Remote, stop
                 }
                 remote.send(command);
             }
-            Request::Volume { volume } => remote.set_volume(volume),
             Request::Shutdown => {
                 let _ = stop.send(());
                 return;
@@ -263,7 +311,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("musico.sock");
         let listener = bind(&path).unwrap();
-        let server = thread::spawn(move || serve(listener, Clock::default, false, IDLE_EXIT));
+        let server = thread::spawn(move || serve(listener, Clock::default, false, IDLE_EXIT, None));
 
         let mut a = Client::connect(&path).unwrap();
         let mut b = Client::connect(&path).unwrap();
@@ -300,7 +348,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("musico.sock");
         let listener = bind(&path).unwrap();
-        let server = thread::spawn(move || serve(listener, Clock::default, false, Duration::from_millis(300)));
+        let server = thread::spawn(move || serve(listener, Clock::default, false, Duration::from_millis(300), None));
 
         // A client starts the music and leaves: the music keeps it running.
         let mut a = Client::connect(&path).unwrap();
@@ -345,5 +393,45 @@ mod tests {
     fn requests_are_json_lines() {
         let r = Request::Command { command: Command::Next };
         assert_eq!(serde_json::to_string(&r).unwrap(), r#"{"type":"command","command":"Next"}"#);
+    }
+
+    #[test]
+    fn keeps_the_settings_between_runs() {
+        let dir = std::env::temp_dir().join(format!("musicod-settings-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let sock = dir.join("m.sock");
+        let file = dir.join("state/player.json");
+        let run = |commands: Vec<Command>| {
+            let listener = bind(&sock).unwrap();
+            let f = file.clone();
+            let server = thread::spawn(move || serve(listener, Clock::default, false, IDLE_EXIT, Some(f)));
+            let mut client = Client::connect(&sock).unwrap();
+            for command in commands {
+                client.send(&Request::Command { command }).unwrap();
+            }
+            // The state the client ends with, once nothing changes for a while.
+            let (tx, rx) = std::sync::mpsc::channel();
+            let events = client.events();
+            thread::spawn(move || {
+                for e in events {
+                    if let Event::State { state } = e {
+                        let _ = tx.send(state);
+                    }
+                }
+            });
+            let mut last = None;
+            while let Ok(state) = rx.recv_timeout(Duration::from_millis(300)) {
+                last = Some(state);
+            }
+            client.send(&Request::Shutdown).unwrap();
+            server.join().unwrap();
+            last.unwrap()
+        };
+        let first = run(vec![Command::SetVolume(35), Command::SetMuted(true), Command::SetRepeat(Repeat::All)]);
+        assert_eq!((first.volume, first.muted, first.repeat), (35, true, Repeat::All));
+        let second = run(vec![]);
+        assert_eq!((second.volume, second.muted, second.repeat), (35, true, Repeat::All));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

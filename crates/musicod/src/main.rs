@@ -40,6 +40,7 @@ fn main() -> ExitCode {
         move || if silent { AnyBackend::Clock(Clock::default()) } else { AnyBackend::Output(audio::Output::default()) },
         true,
         daemon::IDLE_EXIT,
+        daemon::settings_path(),
     );
     ExitCode::SUCCESS
 }

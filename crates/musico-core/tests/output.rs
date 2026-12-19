@@ -22,7 +22,7 @@ fn plays_two_files_back_to_back_through_the_sound_card() {
     let engine = Engine::spawn(Vec::new(), Duration::from_millis(20), || AnyBackend::Output(audio::Output::default()), move |s| {
         let _ = tx.send(s.clone());
     });
-    engine.set_volume(0.0);
+    engine.send(musico_core::Command::SetMuted(true));
     engine.send(Command::PlayQueue { tracks, start: 0 });
     let mut seen = Vec::new();
     for s in rx.iter().skip(1) {

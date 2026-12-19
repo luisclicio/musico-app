@@ -56,6 +56,10 @@ pub struct PlayerState {
     pub repeat: RepeatMode,
     /// Changes whenever the tracks after the current one do (`upcoming()`).
     pub queue_version: f64,
+    /// The volume's level, 0 to 1; muting keeps it.
+    pub volume: f64,
+    /// Silent whatever the level.
+    pub muted: bool,
 }
 
 impl From<&State> for PlayerState {
@@ -80,6 +84,8 @@ impl From<&State> for PlayerState {
                 Repeat::One => RepeatMode::One,
             },
             queue_version: s.queue_version as f64,
+            volume: f64::from(s.volume) / 100.0,
+            muted: s.muted,
         }
     }
 }
@@ -119,15 +125,6 @@ impl Link {
             }
         }
     }
-
-    fn set_volume(&self, volume: f32) {
-        match self {
-            Link::Local(e) => e.set_volume(volume),
-            Link::Daemon(c) => {
-                let _ = c.lock().unwrap().send(&Request::Volume { volume });
-            }
-        }
-    }
 }
 
 /// What the engine's side tells `listen()`.
@@ -153,19 +150,26 @@ pub struct Player {
 }
 
 /// `musicod`'s program: `$MUSICOD`, else beside this program, else the
-/// workspace's build (`nsh run` runs from `app/`), else on the `PATH`.
+/// workspace's newest build (`nsh run` runs from `app/`), else on the `PATH`.
 fn musicod_program() -> PathBuf {
     if let Some(p) = std::env::var_os("MUSICOD") {
         return p.into();
     }
-    let mut near: Vec<PathBuf> = Vec::new();
     if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(PathBuf::from)) {
-        near.push(dir.join("musicod"));
+        let beside = dir.join("musicod");
+        if beside.is_file() {
+            return beside;
+        }
     }
-    for profile in ["release", "debug"] {
-        near.push(PathBuf::from("../target").join(profile).join("musicod"));
-    }
-    near.into_iter().find(|p| p.is_file()).unwrap_or_else(|| "musicod".into())
+    // A stale release build (from `just package`) must not win over a fresh
+    // debug one, so take whichever was built last.
+    ["release", "debug"]
+        .iter()
+        .map(|profile| PathBuf::from("../target").join(profile).join("musicod"))
+        .filter_map(|p| Some((std::fs::metadata(&p).ok()?.modified().ok()?, p)))
+        .max_by_key(|(time, _)| *time)
+        .map(|(_, p)| p)
+        .unwrap_or_else(|| "musicod".into())
 }
 
 #[class]
@@ -239,7 +243,8 @@ impl Player {
             messages: Some(rx),
             listeners: Vec::new(),
             queue_listeners: Vec::new(),
-            last: PlayerState::default(),
+            // Until the engine's first state: full volume, as a new player starts.
+            last: PlayerState { volume: 1.0, ..PlayerState::default() },
             upcoming: Vec::new(),
             shared,
         }
@@ -298,9 +303,15 @@ impl Player {
         }));
     }
 
-    /// From 0 (silent) to 1.
+    /// The volume's level, from 0 to 1 (in hundredths). With `musicod` it
+    /// is the daemon's, which every client shares and the daemon keeps.
     pub fn set_volume(&self, volume: f64) {
-        self.link.set_volume(volume as f32);
+        self.link.send(Command::SetVolume((volume.clamp(0.0, 1.0) * 100.0).round() as u8));
+    }
+
+    /// Silences the player, keeping the level; `false` brings it back.
+    pub fn set_muted(&self, muted: bool) {
+        self.link.send(Command::SetMuted(muted));
     }
 
     /// The latest state received.
@@ -343,7 +354,13 @@ impl Player {
                     }
                 }),
                 Message::Lost => this.with_mut(|p| {
-                    let state = PlayerState { error: "musicod stopped".into() /* the app translates it (format.ts errorText) */, ..PlayerState::default() };
+                    // The app translates the error (format.ts `errorText`); the volume stays where it was.
+                    let state = PlayerState {
+                        error: "musicod stopped".into(),
+                        volume: p.last.volume,
+                        muted: p.last.muted,
+                        ..PlayerState::default()
+                    };
                     p.last = state.clone();
                     for listener in &p.listeners {
                         listener.post(state.clone());

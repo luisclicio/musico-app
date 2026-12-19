@@ -30,7 +30,7 @@ export type Store = ReturnType<typeof createStore>;
 
 /** What the player keeps between launches. */
 interface Preferences {
-  /** The level, 0 to 1; muting keeps it. */
+  /** The level in hundredths (0 to 100); earlier versions kept 0 to 1. Muting keeps it. */
   volume: number;
   muted: boolean;
   shuffle: boolean;
@@ -167,35 +167,41 @@ export function createStore(player: Player, library: Library) {
 
   /**
    * The volume's level (0 to 1) and whether it is muted, apart: muting
-   * keeps the level, so unmuting goes back to it. Both are kept between
-   * launches, with shuffle and repeat.
+   * keeps the level, so unmuting goes back to it. They are the player's:
+   * with musicod, the daemon's, which every client shares and the daemon
+   * keeps between runs. A player in this process keeps them, with shuffle
+   * and repeat, in the app's storage.
    */
-  const level = signal(1);
-  const muted = signal(false);
+  const level = computed(() => playerState().volume);
+  const muted = computed(() => playerState().muted);
   /** What plays: 0 while muted, else the level. */
   const volume = computed(() => (muted() ? 0 : level()));
-  effect(() => player.setVolume(volume()));
-  const apply = (prefs: Partial<Preferences>) =>
-    batch(() => {
-      // A level of 0 was how earlier versions saved a mute: it opens at full volume.
-      if (typeof prefs.volume === "number" && prefs.volume > 0) level.set(Math.min(1, prefs.volume));
-      muted.set(prefs.muted === true);
-      if (prefs.shuffle) player.setShuffle(true);
-      if (prefs.repeat && prefs.repeat !== "off") player.setRepeat(prefs.repeat);
-    });
-  let loaded = saved !== undefined;
-  if (saved) apply(saved);
-  else
-    void Storage.getItem(PREFERENCES).then((json) => {
-      apply(json ? JSON.parse(json) : {});
-      loaded = true;
-    });
+  const ownPlayer = !player.shared;
+  const apply = (prefs: Partial<Preferences>) => {
+    // The level is kept in hundredths: nsh's JSON.parse reads decimals by
+    // the system's locale in a window (pt-BR's "0.4" is 0). A level of 1 or
+    // less is from earlier versions, which kept it from 0 to 1.
+    const v = prefs.volume;
+    if (typeof v === "number" && v > 0) player.setVolume(v > 1 ? v / 100 : v);
+    player.setMuted(prefs.muted === true);
+    if (prefs.shuffle) player.setShuffle(true);
+    if (prefs.repeat && prefs.repeat !== "off") player.setRepeat(prefs.repeat);
+  };
+  let loaded = !ownPlayer || saved !== undefined;
+  if (ownPlayer) {
+    if (saved) apply(saved);
+    else
+      void Storage.getItem(PREFERENCES).then((json) => {
+        apply(json ? JSON.parse(json) : {});
+        loaded = true;
+      });
+  }
   // The player's state ticks several times a second: write only what changed.
   let written = "";
   effect(() => {
-    const prefs: Preferences = { volume: level(), muted: muted(), shuffle: playerState().shuffle, repeat: playerState().repeat };
+    const prefs: Preferences = { volume: Math.round(level() * 100), muted: muted(), shuffle: playerState().shuffle, repeat: playerState().repeat };
     const json = JSON.stringify(prefs);
-    if (loaded && json !== written) {
+    if (ownPlayer && loaded && json !== written) {
       written = json;
       void Storage.setItem(PREFERENCES, json);
     }
@@ -300,7 +306,7 @@ export function createStore(player: Player, library: Library) {
     canPlay: () => playerState().index >= 0 || (section().kind !== "settings" && tracks().length > 0),
 
     /** Mutes, or unmutes back to the level there was. */
-    toggleMute: () => muted.update((m) => !m),
+    toggleMute: () => player.setMuted(!muted()),
 
     setHideDuplicates(hide: boolean) {
       hideDuplicates.set(hide);
@@ -309,11 +315,9 @@ export function createStore(player: Player, library: Library) {
     },
     /** Sets the level; 0 (the slider at its start) mutes and keeps the level there was. */
     setVolume(v: number) {
-      if (v <= 0) return muted.set(true);
-      batch(() => {
-        level.set(Math.min(1, v));
-        muted.set(false);
-      });
+      if (v <= 0) return player.setMuted(true);
+      player.setVolume(Math.min(1, v));
+      if (muted()) player.setMuted(false);
     },
     toggleShuffle: () => player.setShuffle(!playerState().shuffle),
     /** Off → all → one → off. */

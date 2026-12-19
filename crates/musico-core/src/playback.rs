@@ -73,6 +73,23 @@ pub struct State {
     pub upcoming: Vec<usize>,
     /// Changes whenever `upcoming` does, so UIs reread it only then.
     pub queue_version: u64,
+    /// The volume's level, 0 to 100; muting keeps it, so unmuting goes back to it.
+    #[serde(default = "full")]
+    pub volume: u8,
+    /// Silent whatever the level.
+    #[serde(default)]
+    pub muted: bool,
+}
+
+fn full() -> u8 {
+    100
+}
+
+impl State {
+    /// What the backend plays at: 0 when muted, else the level, from 0 to 1.
+    pub fn gain(&self) -> f32 {
+        if self.muted { 0.0 } else { f32::from(self.volume) / 100.0 }
+    }
 }
 
 /// What a UI asks of the player.
@@ -95,6 +112,9 @@ pub enum Command {
     MoveUpcoming { from: usize, to: usize },
     /// Leaves only the current track in the play order.
     ClearUpcoming,
+    /// The volume's level, 0 to 100 (more is 100).
+    SetVolume(u8),
+    SetMuted(bool),
 }
 
 /// What the audio backend must do after a change of state.
@@ -108,6 +128,8 @@ pub enum Effect {
     Stop,
     /// Only the upcoming track changed: tell the backend, which may splice it.
     Upcoming,
+    /// The volume or the mute changed: the backend plays at `State::gain`.
+    Volume,
 }
 
 /// `Previous` restarts the track instead of going back once past this point.
@@ -126,7 +148,7 @@ pub struct Playback {
 impl Playback {
     pub fn new(queue: Vec<Track>) -> Self {
         let order = (0..queue.len()).collect();
-        Self { queue, order, at: 0, state: State::default() }
+        Self { queue, order, at: 0, state: State { volume: full(), ..State::default() } }
     }
 
     pub fn state(&self) -> &State {
@@ -220,6 +242,21 @@ impl Playback {
                     }
                 }
             }
+            Command::SetVolume(level) => {
+                let level = level.min(100);
+                if self.state.volume == level {
+                    return Effect::None;
+                }
+                self.state.volume = level;
+                Effect::Volume
+            }
+            Command::SetMuted(muted) => {
+                if self.state.muted == muted {
+                    return Effect::None;
+                }
+                self.state.muted = muted;
+                Effect::Volume
+            }
             Command::SetShuffle(on) => {
                 if self.state.shuffle == on {
                     return Effect::None;
@@ -307,6 +344,8 @@ impl Playback {
                     shuffle: self.state.shuffle,
                     repeat: self.state.repeat,
                     queue_version: self.state.queue_version + 1,
+                    volume: self.state.volume,
+                    muted: self.state.muted,
                     ..State::default()
                 };
                 Effect::Stop
@@ -321,6 +360,8 @@ impl Playback {
             shuffle: self.state.shuffle,
             repeat: self.state.repeat,
             queue_version: self.state.queue_version + 1,
+            volume: self.state.volume,
+            muted: self.state.muted,
             ..State::default()
         };
     }
@@ -373,6 +414,8 @@ impl Playback {
             repeat: self.state.repeat,
             upcoming: Vec::new(),
             queue_version: self.state.queue_version,
+            volume: self.state.volume,
+            muted: self.state.muted,
         };
         self.order_changed();
     }
@@ -413,7 +456,27 @@ mod tests {
         assert_eq!(p.track_ended(true), Effect::None);
         assert_eq!(p.state().title, "B");
         assert_eq!(p.track_ended(false), Effect::Stop);
-        assert_eq!(p.state(), &State { queue_version: p.state().queue_version, ..State::default() });
+        assert_eq!(p.state(), &State { queue_version: p.state().queue_version, volume: 100, ..State::default() });
+    }
+
+    #[test]
+    fn the_volume_and_mute_outlive_the_tracks() {
+        let mut p = Playback::new(queue());
+        assert_eq!(p.state().volume, 100);
+        assert_eq!(p.apply(Command::SetVolume(40)), Effect::Volume);
+        assert_eq!(p.apply(Command::SetVolume(40)), Effect::None);
+        assert_eq!(p.apply(Command::SetMuted(true)), Effect::Volume);
+        assert_eq!(p.state().gain(), 0.0);
+        p.apply(Command::Play);
+        p.fail("bad".into());
+        p.apply(Command::Play);
+        p.track_ended(false);
+        p.track_ended(false);
+        assert_eq!((p.state().volume, p.state().muted), (40, true));
+        p.apply(Command::SetMuted(false));
+        assert_eq!(p.state().gain(), 0.4);
+        p.apply(Command::SetVolume(250));
+        assert_eq!(p.state().volume, 100);
     }
 
     #[test]

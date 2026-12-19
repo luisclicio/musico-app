@@ -112,7 +112,7 @@ test("shuffle and repeat show their state and survive a restart", async () => {
   await app.press("label:Repetir esta faixa");
   await app.waitFor("label:Não repetir");
   const saved = app.storage();
-  expect(JSON.parse(saved["musico.player"])).toEqual({ volume: 1, muted: false, shuffle: true, repeat: "one" });
+  expect(JSON.parse(saved["musico.player"])).toEqual({ volume: 100, muted: false, shuffle: true, repeat: "one" });
 
   const again = await open("./src/Demo.tsx", pt({ ...wide, storage: saved }));
   await again.waitFor("label:Desligar aleatório");
@@ -214,12 +214,12 @@ test("a track's menu shows its details", async () => {
 });
 
 test("muting keeps the level, and both are kept between launches", async () => {
-  const app = await open("./src/Demo.tsx", pt({ ...wide, storage: { "musico.player": JSON.stringify({ volume: 0.4, muted: false, shuffle: false, repeat: "off" }) } }));
+  const app = await open("./src/Demo.tsx", pt({ ...wide, storage: { "musico.player": JSON.stringify({ volume: 40, muted: false, shuffle: false, repeat: "off" }) } }));
   await app.waitFor("label:Silenciar");
   await app.press("label:Silenciar");
   await app.waitFor("label:Ativar som");
   await app.waitUntil(() => JSON.parse(app.storage()["musico.player"] ?? "{}").muted === true);
-  expect(JSON.parse(app.storage()["musico.player"]).volume).toBe(0.4);
+  expect(JSON.parse(app.storage()["musico.player"]).volume).toBe(40);
   await app.press("label:Ativar som");
   await app.waitFor("label:Silenciar");
 });
@@ -229,6 +229,9 @@ test("a muted player opens muted, an old saved 0 opens at full volume", async ()
   await muted.waitFor("label:Ativar som");
   const old = await open("./src/Demo.tsx", pt({ ...wide, storage: { "musico.player": JSON.stringify({ volume: 0, shuffle: false, repeat: "off" }) } }));
   await old.waitFor("label:Silenciar");
+  // Earlier versions kept the level from 0 to 1: it is read in hundredths now.
+  const legacy = await open("./src/Demo.tsx", pt({ ...wide, storage: { "musico.player": JSON.stringify({ volume: 0.4, muted: false, shuffle: false, repeat: "off" }) } }));
+  await legacy.waitUntil(() => JSON.parse(legacy.storage()["musico.player"] ?? "{}").volume === 40);
 });
 
 test("a narrow window keeps the queue: it opens over the list and Escape closes it", async () => {
