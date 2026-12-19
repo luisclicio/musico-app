@@ -2,7 +2,7 @@
 // folders and lists, then the appearance and the window.
 import { platform, Scroll, View } from "nsh";
 import { Button, Group, Select, IconButton, IconSlot, ListRow, Segmented, SettingRow, SwitchRow } from "../ui";
-import { coverAccent, scheme, setCoverAccent, setScheme, type SchemeChoice } from "../appearance";
+import { coverAccent, coverBackdrop, scheme, setCoverAccent, setCoverBackdrop, setScheme, type SchemeChoice } from "../appearance";
 import { setTitleBarMode, titleBarMode } from "../window";
 import { keepPlaying, notifyTracks, setKeepPlaying, setNotifyTracks, setUseDaemon, useDaemon } from "../background";
 import { language, setLanguage, type LanguageChoice } from "../language";
@@ -105,6 +105,15 @@ export function Settings(props: { store: Store }) {
               checked={coverAccent()}
               onChange={setCoverAccent}
             />
+            {platform.idiom !== "terminal" ? (
+              <SwitchRow
+                divided
+                label={tr("settings.coverBackdrop")}
+                description={tr("settings.coverBackdropBody")}
+                checked={coverBackdrop()}
+                onChange={setCoverBackdrop}
+              />
+            ) : null}
           </Group>
 
           {platform.desktop && platform.idiom !== "terminal" ? (

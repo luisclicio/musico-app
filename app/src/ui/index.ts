@@ -2,6 +2,7 @@ import "./font";
 // The app's `ui` layer: every screen is built from these, never from `nsh/base` directly.
 export { Button, IconButton, type ButtonSize, type ButtonVariant } from "./Button";
 export { Dialog } from "./Dialog";
+export { Ambient } from "./Ambient";
 export { Cover, DragChip, Empty, PlayingBars, Progress, type CoverSize } from "./Feedback";
 export { SearchField, TextField } from "./Field";
 export { Brand } from "./Brand";

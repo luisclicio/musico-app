@@ -48,6 +48,7 @@ def narrow_queue():
 def narrow_now_playing(w=760, slug='narrow-now-playing', title='Janela estreita — Tocando agora'):
     """One column: every control of the bar is here (seek, volume, shuffle, repeat, favorite, queue)."""
     root = Board(title, slug, w, 720 if w > 500 else 760, fill=ACC_DEEP)
+    Ambient(root, w, 720 if w > 500 else 760, ACC)
     top = F(root, 'top', row=True, fw=True, h=48, pad=[0, 8, 0, 12], cross='center')
     reg(IconButton(top, 'chevron-down', 'subtle', 36, C['text']), 'icon', 'recolher')
     Grow(top)
@@ -134,6 +135,7 @@ def phone_folders():
 
 def phone_now_playing():
     root = Board('Celular — Tocando agora', 'phone-now-playing', 390, 844, fill=ACC_DEEP)
+    Ambient(root, 390, 844, ACC)
     F(root, 'status', fw=True, h=44)
     top = F(root, 'top', row=True, fw=True, h=48, pad=[0, 12, 0, 12], cross='center')
     reg(IconButton(top, 'chevron-down', 'subtle', 40, C['text']), 'icon', 'recolher'); Grow(top)

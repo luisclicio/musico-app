@@ -11,6 +11,8 @@ const KEY = "musico.appearance";
 export const scheme = signal<SchemeChoice>("system");
 /** The controls take the color of the cover that plays. */
 export const coverAccent = signal(true);
+/** The blurred cover behind the now-playing page and the player bar. */
+export const coverBackdrop = signal(true);
 
 void Storage.getItem(KEY).then((saved) => {
   const prefs = saved ? JSON.parse(saved) : {};
@@ -19,10 +21,11 @@ void Storage.getItem(KEY).then((saved) => {
     setColorScheme(prefs.scheme);
   }
   if (prefs.coverAccent === false) coverAccent.set(false);
+  if (prefs.coverBackdrop === false) coverBackdrop.set(false);
 });
 
 function save() {
-  void Storage.setItem(KEY, JSON.stringify({ scheme: scheme(), coverAccent: coverAccent() }));
+  void Storage.setItem(KEY, JSON.stringify({ scheme: scheme(), coverAccent: coverAccent(), coverBackdrop: coverBackdrop() }));
 }
 
 export function setScheme(choice: SchemeChoice) {
@@ -34,6 +37,11 @@ export function setScheme(choice: SchemeChoice) {
 export function setCoverAccent(on: boolean) {
   coverAccent.set(on);
   if (!on) showAccent(null);
+  save();
+}
+
+export function setCoverBackdrop(on: boolean) {
+  coverBackdrop.set(on);
   save();
 }
 

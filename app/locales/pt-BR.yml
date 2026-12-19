@@ -98,6 +98,8 @@ settings:
   languageSystem: "Igual ao sistema"
   coverAccent: "Cor de destaque da capa"
   coverAccentBody: "Os controles assumem a cor da capa que está tocando."
+  coverBackdrop: "Fundo da capa"
+  coverBackdropBody: "A capa que está tocando, desfocada, ilumina o Tocando agora e a barra do player."
   window: "Janela"
   titleBar: "Usar a barra de título do Musico"
   titleBarBody: "Desligado, a janela usa a barra de título do sistema."

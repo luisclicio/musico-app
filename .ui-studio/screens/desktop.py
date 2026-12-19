@@ -85,6 +85,7 @@ def search_empty():
 
 def now_playing():
     root = Board('Tocando agora', 'now-playing', 1440, 900, fill=ACC_DEEP)
+    Ambient(root, 1440, 900, ACC)
     top = F(root, 'top', row=True, fw=True, h=56, pad=[0, 20, 0, 20], cross='center')
     reg(IconButton(top, 'chevron-down', 'subtle', 36, C['text']), 'icon', 'recolher')
     Grow(top)

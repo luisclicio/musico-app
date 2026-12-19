@@ -105,8 +105,8 @@ def flow(name, start):
 # ---------- primitives ----------
 def F(parent=None, name='', w=None, h=None, x=None, y=None, row=False, col=False, fill=None, gap=None, pad=None,
       r=None, stroke=None, sw=1, align=None, cross=None, fw=False, fh=False, hugw=False, hugh=False, clip=None,
-      shadow=None, absolute=False, wrap=None, sides=None, dash=None, opacity=None):
-    """Frame. row/col: auto layout. fw/fh: fill the parent; hugw/hugh: hug the content.
+      shadow=None, absolute=False, wrap=None, sides=None, dash=None, opacity=None, blur=None):
+    """Frame. blur: a layer blur radius (the frame and its content). row/col: auto layout. fw/fh: fill the parent; hugw/hugh: hug the content.
     align: main axis (min, center, max, between); cross: cross axis (min, center, max)."""
     p = {'fill': lit(fill) if fill else None}
     if row: p['layout'] = 'row'
@@ -121,6 +121,7 @@ def F(parent=None, name='', w=None, h=None, x=None, y=None, row=False, col=False
     if align: p['align'] = align
     if cross: p['cross'] = cross
     if shadow: p['shadow'] = shadow
+    if blur: p['blur'] = blur
     if clip is not None: p['clip'] = clip
     if wrap: p['wrap'] = True
     if absolute: p['absolute'] = True

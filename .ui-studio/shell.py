@@ -38,6 +38,20 @@ def Cover(parent, color, size=40, r=6):
     return c
 
 
+def Ambient(root, w, h, color, strength=1.0):
+    """The playing cover, enlarged and heavily blurred, behind a page (the app's filter: blur(), not a backdrop blur,
+    which Linux does not draw). A scrim in the page's colour keeps text legible over it."""
+    a = F(root, 'Ambient', w=w, h=h, x=0, y=0, absolute=True, clip=True, fill=C['page'])
+    side = max(w, h) * 0.9
+    art = F(a, 'cover blurred', w=side, h=side, x=-side * 0.2, y=-side * 0.25, r=side * 0.1, fill=color, blur=round(side * 0.18),
+            opacity=0.9 * strength)
+    F(art, 'disc', w=side * 0.55, h=side * 0.55, x=side * 0.22, y=side * 0.22, r=side, fill='#FFFFFF33')
+    F(a, 'cover echo', w=side * 0.7, h=side * 0.7, x=w - side * 0.45, y=h - side * 0.5, r=side, fill=color, blur=round(side * 0.2),
+      opacity=0.45 * strength)
+    F(a, 'scrim', w=w, h=h, x=0, y=0, fill=C['page'] + ('99' if strength >= 1 else 'B3'))
+    return a
+
+
 # ---------- sidebar ----------
 def _nav_item(side, label, icon, on, rail=False, right=None):
     it = F(side, 'Nav ' + label, row=True, fw=not rail, w=44 if rail else None, h=36, pad=0 if rail else [0, 10, 0, 10], gap=10, r=7,
@@ -96,8 +110,11 @@ def Seek(parent, pct, w=None, fw=False, h=4, color=None):
 
 def _FullBar(root, w, compact=False, idle=False):
     bar = F(root, 'Player', row=True, fw=True, h=84, pad=[0, 20, 0, 16], gap=20, cross='center', fill=C['side'],
-            stroke=C['border'], sides=[1, 0, 0, 0])
+            stroke=C['border'], sides=[1, 0, 0, 0], clip=True)
     t = TRACKS[NOW]
+    if not idle:
+        glow = F(bar, 'cover glow', w=w, h=84, x=0, y=0, absolute=True, clip=True)
+        F(glow, 'blur', w=260, h=260, x=-60, y=-88, r=130, fill=t[5], blur=70, opacity=0.35)
     left = F(bar, 'Track', row=True, w=200 if compact else 300, gap=12, cross='center')
     if idle:
         e = F(left, 'Cover', row=True, w=52, h=52, r=8, fill=C['sunken'], align='center', cross='center'); I(e, 'music', 20, C['faint'])
@@ -145,7 +162,10 @@ def NarrowBar(root, w, tiny=False, idle=False):
     """A thin progress line on top; the track (it opens Tocando agora), then the controls that fit.
     What does not fit is one press away: the now-playing page has seek, volume, shuffle and repeat."""
     t = TRACKS[NOW]
-    wrap = F(root, 'Player', col=True, fw=True, fill=C['side'], stroke=C['border'], sides=[1, 0, 0, 0])
+    wrap = F(root, 'Player', col=True, fw=True, fill=C['side'], stroke=C['border'], sides=[1, 0, 0, 0], clip=True)
+    if not idle:
+        glow = F(wrap, 'cover glow', w=w, h=71, x=0, y=0, absolute=True, clip=True)
+        F(glow, 'blur', w=220, h=220, x=-50, y=-75, r=110, fill=t[5], blur=60, opacity=0.35)
     track = F(wrap, 'progress', row=True, fw=True, h=3, fill=C['sunken'])
     if not idle: F(track, 'value', w=round(w * 0.43), h=3, fill=ACC)
     bar = F(wrap, 'row', row=True, fw=True, h=68, pad=[0, 8, 0, 12], gap=6 if tiny else 8, cross='center')

@@ -98,6 +98,8 @@ settings:
   languageSystem: "Same as the system"
   coverAccent: "Accent from the cover"
   coverAccentBody: "The controls take the colour of the cover that plays."
+  coverBackdrop: "Cover backdrop"
+  coverBackdropBody: "The playing cover, blurred, lights the now-playing page and the player bar."
   window: "Window"
   titleBar: "Use Musico's title bar"
   titleBarBody: "Off, the window uses the system's title bar."

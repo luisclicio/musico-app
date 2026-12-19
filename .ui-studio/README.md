@@ -14,7 +14,7 @@ layouts responsivos (janela estreita e celular, base da versão Android) e TUI (
 | Tela | Referências e o que cada uma inspira |
 |---|---|
 | Lista de faixas | Spotify desktop (barra lateral e player embaixo), Apple Music no macOS (lista limpa com capa pequena), galeria do nsh (densidade e estilo dos controles) |
-| Tocando agora | Spotify e Apple Music (capa grande e cor tirada da capa), Amberol (player focado e simples) |
+| Tocando agora | Spotify e Apple Music (capa grande, cor e fundo tirados da capa), Amberol (player focado e simples). O fundo é a capa ampliada e desfocada (`filter: blur()`; o blur de fundo o Linux não desenha) sob um véu na cor da página; a barra do player leva um brilho fraco da capa atrás da faixa |
 | Pastas | Rhythmbox e foobar2000 (navegar pela árvore de pastas), Nautilus (trilha de navegação) |
 | TUI | ncspot (painéis e abas numeradas), cmus (fila e lista de atalhos), lazygit (barra de teclas no rodapé) |
 | Celular | Spotify e YouTube Music no Android (mini player sobre a barra de abas, fila em sheet) |

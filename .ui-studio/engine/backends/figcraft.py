@@ -45,6 +45,7 @@ def _props(nd):
     if 'align' in p: o['mainAlign'] = ALIGN[p['align']]
     if 'cross' in p: o['crossAlign'] = p['cross']
     if p.get('shadow'): o['effects'] = _shadow(p['shadow'])
+    if p.get('blur'): o['effects'] = o.get('effects', []) + [{'type': 'layerBlur', 'radius': p['blur']}]
     if p.get('wrap'): o['wrap'] = True
     if p.get('absolute'): o['absolute'] = True
     if p.get('sizeH'): o['sizingH'] = p['sizeH']

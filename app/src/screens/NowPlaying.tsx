@@ -1,9 +1,10 @@
 // The now-playing page: the track that plays filling the window, its cover
 // big, the transport, and what comes next.
 import { keymap, List, signal, Text, View, windowSize } from "nsh";
-import { Cover, FadeOnChange, IconButton, ListRow, SectionTitle, Slider, WindowBar, WindowControls } from "../ui";
+import { Ambient, Cover, FadeOnChange, IconButton, ListRow, SectionTitle, Slider, WindowBar, WindowControls } from "../ui";
 import type { Store } from "../store";
 import { ownTitleBar } from "../window";
+import { coverBackdrop } from "../appearance";
 import { clock, errorText } from "./format";
 import { t as tr } from "nsh/i18n";
 
@@ -38,7 +39,8 @@ export function NowPlaying(props: { store: Store }) {
   );
 
   return (
-    <View class="flex-1 bg-stage" testID="now-playing">
+    <View class="flex-1 overflow-hidden bg-stage" testID="now-playing">
+      {coverBackdrop() ? <Ambient path={track()?.cover || undefined} variant="page" scrim="stage" /> : null}
       {ownTitleBar() ? (
         <WindowBar class="gap-2 ps-3">
           {top}

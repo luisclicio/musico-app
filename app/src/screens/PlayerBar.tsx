@@ -3,9 +3,10 @@
 // hides a control without a path to it: what leaves the bar is on the
 // now-playing page, which the track itself opens.
 import { signal, Text, View } from "nsh";
-import { Cover, FadeOnChange, IconButton, Slider } from "../ui";
+import { Ambient, Cover, FadeOnChange, IconButton, Slider } from "../ui";
 import type { Store } from "../store";
 import { clock, errorText } from "./format";
+import { coverBackdrop } from "../appearance";
 import { t as tr } from "nsh/i18n";
 
 /** full: from 1100 pt; medium: every control, shorter; narrow: under 820; tiny: under 520. */
@@ -76,8 +77,10 @@ export function PlayerBar(props: { store: Store; size: BarSize }) {
   );
 
   const share = () => (state().duration ? Math.min(1, state().position / state().duration) : 0);
+  const glow = () => (coverBackdrop() ? <Ambient path={current()?.cover || undefined} variant="glow" scrim="player" /> : null);
   const compactBar = () => (
-      <View class="border-t border-border bg-player">
+      <View class="overflow-hidden border-t border-border bg-player">
+        {glow()}
         {/* The position as a thin line; seeking is on the now-playing page. */}
         <View class="h-0.5 w-full bg-muted" testID="progress">
           <View class="h-0.5 bg-primary" style={{ width: `${share() * 100}%` }} />
@@ -95,7 +98,8 @@ export function PlayerBar(props: { store: Store; size: BarSize }) {
   );
 
   const fullBar = () => (
-    <View class="flex-row items-center gap-4 border-t border-border bg-player px-4 py-3">
+    <View class="flex-row items-center gap-4 overflow-hidden border-t border-border bg-player px-4 py-3">
+      {glow()}
       {track()}
       {heart()}
       <View class="flex-1 items-center gap-1">
