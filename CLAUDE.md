@@ -43,7 +43,7 @@ One deliberate deviation: our nshm lives in `crates/` instead of `ext/`, so it c
 
 ## Commands
 
-The `justfile` at the root has them all (`just` lists them): `just run`, `just tui` (another dev port, so both stay open: `nsh run` ends the previous session on its port), `just test`, `just check`, `just stop` (musicod).
+The `justfile` at the root has them all (`just` lists them): `just screenshots` (the README's, from the demo window and the terminal; `scripts/tui-png.py` draws a terminal grid as a PNG), `just run`, `just tui` (another dev port, so both stay open: `nsh run` ends the previous session on its port), `just test`, `just check`, `just stop` (musicod).
 
 - Core tests: `cargo test -p musico-core`. Run a single test with `cargo test -p musico-core <name>`.
 - Real sound card (ignored by default, plays muted): `cargo test -p musico-core -- --ignored`.

@@ -89,3 +89,7 @@ mockups *args:
 # Linux package in dist/: `musico` (window) and `musico --tui` (terminal) in one folder and .tar.gz
 package out="dist":
     ./scripts/package.sh {{out}}
+
+# The README's screenshots, from the demo window: docs/screenshots/.
+screenshots:
+    ./scripts/screenshots.sh
