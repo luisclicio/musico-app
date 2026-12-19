@@ -4,6 +4,30 @@ import { setColorScheme, setTheme, signal, Storage, type Theme } from "nsh";
 import base from "../theme.json";
 
 export type SchemeChoice = "system" | "dark" | "light";
+/** The app's own primary colour, when no cover lends one. */
+export type PrimaryChoice = "lime" | "violet" | "coral" | "aqua" | "blue";
+export const primaries: PrimaryChoice[] = ["blue", "lime", "violet", "coral", "aqua"];
+
+type Vars = Record<string, string>;
+/** Each primary in both schemes (the blue is `theme.json`'s own). */
+const palettes: Record<Exclude<PrimaryChoice, "blue">, { light: Vars; dark: Vars }> = {
+  violet: {
+    light: { primary: "#7c6cf2", "primary-foreground": "#ffffff", brand: "#5241cc", "brand-tint": "color-mix(in srgb, #7c6cf2 16%, transparent)", stage: "#eeedf6", "chart-1": "#7c6cf2" },
+    dark: { primary: "#a99bff", "primary-foreground": "#140f33", brand: "#b9aeff", stage: "#1a1a24", "chart-1": "#a99bff" },
+  },
+  coral: {
+    light: { primary: "#f0704f", "primary-foreground": "#ffffff", brand: "#b2401f", "brand-tint": "color-mix(in srgb, #f0704f 16%, transparent)", stage: "#f5ede9", "chart-1": "#f0704f" },
+    dark: { primary: "#ff8a6b", "primary-foreground": "#2a0e06", brand: "#ff9e84", stage: "#211a18", "chart-1": "#ff8a6b" },
+  },
+  aqua: {
+    light: { primary: "#22b39a", "primary-foreground": "#ffffff", brand: "#0e7564", "brand-tint": "color-mix(in srgb, #22b39a 16%, transparent)", stage: "#e8f3f0", "chart-1": "#22b39a" },
+    dark: { primary: "#5ee0c8", "primary-foreground": "#04201b", brand: "#7ae7d3", stage: "#151f1d", "chart-1": "#5ee0c8" },
+  },
+  lime: {
+    light: { primary: "#b4e04a", "primary-foreground": "#13160c", brand: "#4a840a", "brand-tint": "color-mix(in srgb, #8cc01d 16%, transparent)", stage: "#eef0e6", "chart-1": "#8fc21f" },
+    dark: { primary: "#c4ec6a", "primary-foreground": "#13160c", brand: "#c8f26d", stage: "#1b1f17", "chart-1": "#c8f26d" },
+  },
+};
 
 const KEY = "musico.appearance";
 
@@ -11,6 +35,8 @@ const KEY = "musico.appearance";
 export const scheme = signal<SchemeChoice>("system");
 /** The controls take the color of the cover that plays. */
 export const coverAccent = signal(true);
+/** The primary colour picked (the blue by default). */
+export const primary = signal<PrimaryChoice>("blue");
 /** The blurred cover behind the now-playing page and the player bar. */
 export const coverBackdrop = signal(true);
 
@@ -21,11 +47,15 @@ void Storage.getItem(KEY).then((saved) => {
     setColorScheme(prefs.scheme);
   }
   if (prefs.coverAccent === false) coverAccent.set(false);
+  if (primaries.includes(prefs.primary)) {
+    primary.set(prefs.primary);
+    if (shown === null) setTheme(own());
+  }
   if (prefs.coverBackdrop === false) coverBackdrop.set(false);
 });
 
 function save() {
-  void Storage.setItem(KEY, JSON.stringify({ scheme: scheme(), coverAccent: coverAccent(), coverBackdrop: coverBackdrop() }));
+  void Storage.setItem(KEY, JSON.stringify({ scheme: scheme(), primary: primary(), coverAccent: coverAccent(), coverBackdrop: coverBackdrop() }));
 }
 
 export function setScheme(choice: SchemeChoice) {
@@ -38,6 +68,28 @@ export function setCoverAccent(on: boolean) {
   coverAccent.set(on);
   if (!on) showAccent(null);
   save();
+}
+
+export function setPrimary(choice: PrimaryChoice) {
+  primary.set(choice);
+  // A cover's accent stays on top; the app's own colour shows without one.
+  if (shown === null) setTheme(own());
+  save();
+}
+
+/** The theme with the primary picked: `theme.json`'s for the blue. */
+function own(): Theme | null {
+  const choice = primary();
+  return choice === "blue" ? null : withPrimary(choice);
+}
+
+function withPrimary(choice: PrimaryChoice): Theme {
+  const theme = JSON.parse(JSON.stringify(base)) as Theme;
+  if (choice !== "blue") {
+    Object.assign(theme.cssVars.light!, palettes[choice].light);
+    Object.assign(theme.cssVars.dark!, palettes[choice].dark);
+  }
+  return theme;
 }
 
 export function setCoverBackdrop(on: boolean) {
@@ -66,12 +118,12 @@ export function showAccent(accent: { hue: number; saturation: number } | null) {
   if (key === shown) return;
   shown = key;
   if (!accent) {
-    setTheme(null);
+    setTheme(own());
     return;
   }
   const s = Math.min(0.8, Math.max(0.45, accent.saturation));
   const h = accent.hue;
-  const theme = JSON.parse(JSON.stringify(base)) as Theme;
+  const theme = withPrimary("blue");
   Object.assign(theme.cssVars.light!, {
     primary: hex(h, s, 0.6),
     brand: hex(h, s, 0.32),

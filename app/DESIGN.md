@@ -8,7 +8,7 @@ nsh Design Guides (`.claude/skills/nsh-design-guides`).
 - **Targets:** Linux desktop (GTK4) first, then the TUI (`platform.idiom === "terminal"`). Phones come later, so every
   layout must hold down to 360 pt wide.
 - **Theme:** `theme.json`, which `nsh.json` `"theme"` points at. It holds the gallery's tokens, dark by default and
-  following the system. The brand is lime (`primary` / `brand`). `player` is the player bar's surface. Screens use token
+  following the system. The brand is blue by default (`primary` / `brand`; `src/appearance.ts` swaps in the primary picked in the settings). `player` is the player bar's surface. Screens use token
   classes only, never hex values.
 - **Type:** the system UI font, in these sizes:
   - `text-xs`: metadata and counts, with `tabular-nums` for times;

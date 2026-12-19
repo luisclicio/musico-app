@@ -15,8 +15,8 @@
       "card-foreground": "var(--foreground)",
       "popover": "#f8f8fb",
       "popover-foreground": "var(--foreground)",
-      "primary": "#b4e04a",
-      "primary-foreground": "#13160c",
+      "primary": "#3d7eea",
+      "primary-foreground": "#ffffff",
       "secondary": "var(--raised)",
       "secondary-foreground": "var(--foreground)",
       "muted": "#eeeff2",
@@ -27,7 +27,7 @@
       "border": "#cacbcd",
       "input": "#c1c2c4",
       "ring": "#a3a8b2",
-      "chart-1": "#8fc21f",
+      "chart-1": "#3d7eea",
       "chart-2": "#3a3d43",
       "chart-3": "#7d828b",
       "chart-4": "#b4b8bf",
@@ -45,15 +45,15 @@
       "line": "#e4e4e7",
       "hover": "color-mix(in srgb, var(--foreground) 5%, transparent)",
       "faint": "#9a9da3",
-      "brand": "#4a840a",
+      "brand": "#245bb8",
       "track": "#e9eaed",
       "knob": "#ffffff",
       "scrollbar-thumb": "color-mix(in srgb, var(--muted-foreground) 50%, var(--background))",
       "scrollbar-thumb-hover": "color-mix(in srgb, var(--muted-foreground) 80%, var(--background))",
       "destructive-tint": "color-mix(in srgb, var(--destructive) 10%, transparent)",
-      "brand-tint": "color-mix(in srgb, #8cc01d 16%, transparent)",
+      "brand-tint": "color-mix(in srgb, #3d7eea 16%, transparent)",
       "player": "#ffffff",
-      "stage": "#eef0e6"
+      "stage": "#e9eef6"
     },
     "dark": {
       "background": "#16191f",
@@ -62,8 +62,8 @@
       "card-foreground": "var(--foreground)",
       "popover": "#1f2228",
       "popover-foreground": "var(--foreground)",
-      "primary": "#c4ec6a",
-      "primary-foreground": "#13160c",
+      "primary": "#7aaeff",
+      "primary-foreground": "#0a1730",
       "secondary": "var(--raised)",
       "secondary-foreground": "var(--foreground)",
       "muted": "#2a2d33",
@@ -74,7 +74,7 @@
       "border": "#31343a",
       "input": "#393c42",
       "ring": "#5d636e",
-      "chart-1": "#c8f26d",
+      "chart-1": "#7aaeff",
       "chart-2": "#e5e6e9",
       "chart-3": "#9ea2aa",
       "chart-4": "#686c74",
@@ -92,7 +92,7 @@
       "line": "#2d3036",
       "hover": "color-mix(in srgb, var(--foreground) 5%, transparent)",
       "faint": "#6b6f76",
-      "brand": "#c8f26d",
+      "brand": "#93beff",
       "track": "#33363c",
       "knob": "#e4e5e8",
       "scrollbar-thumb": "color-mix(in srgb, var(--muted-foreground) 50%, var(--background))",
@@ -100,7 +100,7 @@
       "destructive-tint": "color-mix(in srgb, var(--destructive) 16%, transparent)",
       "brand-tint": "color-mix(in srgb, var(--brand) 14%, transparent)",
       "player": "#1b1e24",
-      "stage": "#1b1f17"
+      "stage": "#161b24"
     }
   }
 }

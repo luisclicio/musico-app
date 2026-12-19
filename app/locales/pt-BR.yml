@@ -96,6 +96,13 @@ settings:
   themeLight: "Claro"
   language: "Idioma"
   languageSystem: "Igual ao sistema"
+  primary: "Cor do app"
+  primaries:
+    lime: "Lima"
+    violet: "Violeta"
+    coral: "Coral"
+    aqua: "Aqua"
+    blue: "Azul"
   coverAccent: "Cor de destaque da capa"
   coverAccentBody: "Os controles assumem a cor da capa que está tocando."
   coverBackdrop: "Fundo da capa"

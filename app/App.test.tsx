@@ -170,7 +170,15 @@ test("the theme choice is kept between launches", async () => {
   await app.press("label:Configurações");
   await app.press("label:Claro");
   await app.waitFor("text:Aparência");
-  expect(JSON.parse(app.storage()["musico.appearance"])).toEqual({ scheme: "light", coverAccent: true, coverBackdrop: true });
+  expect(JSON.parse(app.storage()["musico.appearance"])).toEqual({ scheme: "light", primary: "blue", coverAccent: true, coverBackdrop: true });
+});
+
+test("the app colour is picked in the settings and kept", async () => {
+  const app = await open("./src/Demo.tsx", pt(wide));
+  await app.press("label:Configurações");
+  await app.press("label:Cor do app");
+  await app.press("text:Violeta");
+  await app.waitUntil(() => JSON.parse(app.storage()["musico.appearance"] ?? "{}").primary === "violet");
 });
 
 test("the cover backdrop can be turned off, and that is kept", async () => {

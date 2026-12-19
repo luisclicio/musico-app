@@ -96,6 +96,13 @@ settings:
   themeLight: "Light"
   language: "Language"
   languageSystem: "Same as the system"
+  primary: "App colour"
+  primaries:
+    lime: "Lime"
+    violet: "Violet"
+    coral: "Coral"
+    aqua: "Aqua"
+    blue: "Blue"
   coverAccent: "Accent from the cover"
   coverAccentBody: "The controls take the colour of the cover that plays."
   coverBackdrop: "Cover backdrop"

@@ -2,7 +2,7 @@
 // folders and lists, then the appearance and the window.
 import { platform, Scroll, View } from "nsh";
 import { Button, Group, Select, IconButton, IconSlot, ListRow, Segmented, SettingRow, SwitchRow } from "../ui";
-import { coverAccent, coverBackdrop, scheme, setCoverAccent, setCoverBackdrop, setScheme, type SchemeChoice } from "../appearance";
+import { coverAccent, coverBackdrop, primaries, primary, scheme, setCoverAccent, setCoverBackdrop, setPrimary, type PrimaryChoice, setScheme, type SchemeChoice } from "../appearance";
 import { setTitleBarMode, titleBarMode } from "../window";
 import { keepPlaying, notifyTracks, setKeepPlaying, setNotifyTracks, setUseDaemon, useDaemon } from "../background";
 import { language, setLanguage, type LanguageChoice } from "../language";
@@ -95,6 +95,18 @@ export function Settings(props: { store: Store }) {
                     { value: "en", label: "English" },
                   ]}
                   onChange={(choice) => setLanguage(choice)}
+                />
+              }
+            />
+            <SettingRow
+              divided
+              label={tr("settings.primary")}
+              control={
+                <Select<PrimaryChoice>
+                  label={tr("settings.primary")}
+                  value={primary()}
+                  options={primaries.map((value) => ({ value, label: tr(`settings.primaries.${value}`) }))}
+                  onChange={(choice) => setPrimary(choice)}
                 />
               }
             />

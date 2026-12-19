@@ -32,6 +32,11 @@
       "name": "04 Marca",
       "slug": "04-brand",
       "module": "screens.brand"
+    },
+    {
+      "name": "05 Cor primária",
+      "slug": "05-primary",
+      "module": "screens.primary"
     }
   ],
   "flows": [
