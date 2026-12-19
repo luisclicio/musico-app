@@ -4,6 +4,7 @@ description = "Musico's engine: playback, queue and library, with no UI."
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [dependencies]
 async-channel = "2.5.0"

@@ -3,6 +3,7 @@ name = "musicod"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [dependencies]
 musico-core = { path = "../musico-core" }
