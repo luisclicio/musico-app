@@ -182,3 +182,17 @@ test("the terminal shows the language picked", async () => {
   expect(screen).toContain("Tracks");
   expect(screen).toContain("help");
 });
+
+test("/ focuses the search, which filters the list; Escape clears it", async () => {
+  const app = await open("./src/Demo.tsx", pt(big));
+  if (!(await terminal(app))) return;
+  await app.waitFor("text:Maré Alta · Lívia Torres");
+  await app.keyboard.press("/");
+  for (const key of "cafe") await app.keyboard.press(key);
+  await app.waitFor('text:Busca "cafe" · 1');
+  // The letters went to the field, not to the keys (f would favorite a track).
+  expect((await lines(app)).some((l) => l.includes("♥"))).toBe(false);
+  await app.keyboard.press("enter");
+  await app.keyboard.press("escape");
+  await app.waitFor("text:Todas as faixas · 6");
+});

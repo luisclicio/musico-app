@@ -47,6 +47,9 @@ export function TuiScreen(props: { store: Store }) {
   const help = signal(false);
   const pick = signal<{ title: string; choices: Choice[] } | null>(null);
   let search: InputRef | undefined;
+  // The search field is a focus stop only while it is being typed in, so Tab
+  // never lands on it and "/" can still focus it.
+  const searching = signal(false);
 
   const favorites = () => store.playlists().find((p) => p.favorites);
   const side = computed<SideEntry[]>(() => {
@@ -265,7 +268,10 @@ export function TuiScreen(props: { store: Store }) {
         o: () => dialog.set({ kind: "add-folder" }),
         t: () => store.current() && store.view.set("now-playing"),
         "shift+/": () => help.set(true),
-        "/": () => search?.focus(),
+        "/": () => {
+          searching.set(true);
+          queueMicrotask(() => search?.focus());
+        },
         backspace: () => {
           const s = store.section();
           if (s.kind === "folder" && !store.folders().some((f) => f.path === s.path)) open({ kind: "folder", path: parent(s.path) });
@@ -289,7 +295,13 @@ export function TuiScreen(props: { store: Store }) {
 
   return (
     <View class="flex-1 bg-background">
-      <Tabs store={store} side={side()} searchRef={(r) => (search = r)} onSearched={() => pane.set("main")} />
+      <Tabs store={store} side={side()} searchRef={(r) => (search = r)}
+        searching={searching()}
+        onSearched={() => {
+          searching.set(false);
+          pane.set("main");
+        }}
+      />
       {store.view() === "now-playing" && store.current() ? (
         <NowPlayingTui store={store} />
       ) : (
@@ -395,7 +407,13 @@ function Frame(props: { title: string; active: boolean; class?: string; children
   );
 }
 
-function Tabs(props: { store: Store; side: SideEntry[]; searchRef: (r: InputRef) => void; onSearched: () => void }) {
+function Tabs(props: {
+  store: Store;
+  side: SideEntry[];
+  searchRef: (r: InputRef) => void;
+  searching: boolean;
+  onSearched: () => void;
+}) {
   const store = props.store;
   const s = () => store.section().kind;
   const tab = (n: number, label: string, on: boolean) => (
@@ -420,13 +438,16 @@ function Tabs(props: { store: Store; side: SideEntry[]; searchRef: (r: InputRef)
         class="w-[200px] text-foreground"
         value={store.query()}
         placeholder={tr("tui.search")}
-        focusable={false}
+        focusable={props.searching}
         accessibilityLabel={tr("tui.searchLabel")}
         onChange={(e: { value: string }) => {
           store.query.set(e.value);
           if (store.section().kind !== "all") store.open({ kind: "all" });
         }}
         onSubmit={props.onSearched}
+        onKeyPress={(e: { key: string }) => {
+          if (e.key === "Escape") props.onSearched();
+        }}
       />
     </View>
   );
