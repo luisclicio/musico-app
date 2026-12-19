@@ -242,6 +242,13 @@ impl Library {
 
     /// Includes `path`. A folder inside an included one is refused; included
     /// folders inside `path` are merged into it.
+    /// A number that changes when another connection (another process: the
+    /// window and the terminal share the database) commits a change. This
+    /// connection's own changes leave it as it is.
+    pub fn data_version(&self) -> Result<i64> {
+        Ok(self.db.query_row("PRAGMA data_version", [], |r| r.get(0))?)
+    }
+
     pub fn add_folder(&mut self, path: &Path) -> Result<FolderId> {
         if !path.is_absolute() {
             return Err(Error(format!("{}: not an absolute path", path.display())));
@@ -531,3 +538,24 @@ fn renumber(tx: &rusqlite::Transaction<'_>, id: PlaylistId) -> Result<()> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod data_version_tests {
+    use super::*;
+
+    #[test]
+    fn another_connection_changes_the_data_version() {
+        let dir = std::env::temp_dir().join(format!("musico-dv-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = dir.join("library.db");
+        let a = Library::open(&db, &dir.join("covers")).unwrap();
+        let mut b = Library::open(&db, &dir.join("covers")).unwrap();
+        let before = a.data_version().unwrap();
+        b.create_playlist("Outra").unwrap();
+        assert_ne!(a.data_version().unwrap(), before);
+        let own = b.data_version().unwrap();
+        b.create_playlist("Mais uma").unwrap();
+        assert_eq!(b.data_version().unwrap(), own);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+}

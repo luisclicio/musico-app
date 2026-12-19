@@ -231,6 +231,29 @@ impl Library {
                 })
                 .expect("spawn the library watcher thread");
         }
+        // Another process (the window, the terminal) may change the same
+        // database: look for its commits, as SQLite's data version.
+        {
+            let inner = inner.clone();
+            let events = events.clone();
+            thread::Builder::new()
+                .name("musico-library-others".into())
+                .spawn(move || {
+                    let version = || inner.lock().unwrap().data_version().ok();
+                    let mut last = version();
+                    loop {
+                        thread::sleep(std::time::Duration::from_secs(1));
+                        let now = version();
+                        if now != last {
+                            last = now;
+                            if events.send(LibraryChange::default()).is_err() {
+                                return;
+                            }
+                        }
+                    }
+                })
+                .expect("spawn the library's other-process thread");
+        }
         let this = Self { inner, hide_duplicates: Arc::default(), watcher, events, inbox: Some(inbox), listeners: Vec::new() };
         this.watch_folders();
         this
