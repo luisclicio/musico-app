@@ -1,5 +1,5 @@
 // Covers, empty states, progress.
-import { computed, createMotion, effect, Image, platform, reduceMotion, Text, untracked, View, type JSX } from "nsh";
+import { computed, createMotion, effect, Image, lifecycle, platform, reduceMotion, Text, untracked, View, type JSX } from "nsh";
 import { Progress as BaseProgress } from "nsh/base";
 import { Icon, type IconName } from "./Icon";
 import { duration } from "./motion";
@@ -73,13 +73,18 @@ export const usesPointer = platform.desktop;
 
 /**
  * Three bars that rise and fall while `active` (the row of the track that
- * plays), and rest low while it is paused. With reduced motion they rest.
+ * plays), and rest low while it is paused.
+ *
+ * The loop redraws the window at the screen's full rate, so it runs only
+ * while the window has the focus: in the background (another window in
+ * front, hidden in the tray) the bars rest. With reduced motion they rest.
  */
 export function PlayingBars(props: { active: boolean }) {
   const periods = [460, 620, 540];
   const bars = periods.map(() => createMotion({ initial: { scaleY: 0.4 } }));
+  const moving = () => props.active && lifecycle() === "active";
   effect(() => {
-    const on = props.active;
+    const on = moving();
     untracked(() =>
       bars.forEach((m, i) =>
         void m.play(
@@ -91,7 +96,7 @@ export function PlayingBars(props: { active: boolean }) {
     );
   });
   return (
-    <View class="h-3.5 w-3.5 flex-row items-end justify-between" accessibilityElementsHidden>
+    <View class="h-3.5 flex-row items-end gap-0.5" accessibilityElementsHidden>
       {bars.map((m) => (
         <View class="h-full w-[3px] rounded-full bg-brand" style={{ ...m.style, transformOrigin: "bottom" }} />
       ))}
