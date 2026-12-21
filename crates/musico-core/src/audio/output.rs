@@ -103,7 +103,15 @@ impl Output {
                 callback(consumer, shared.clone(), self.volume.clone()),
                 {
                     let shared = shared.clone();
-                    move |e| *shared.error.lock().unwrap() = Some(e.to_string())
+                    move |e: cpal::Error| {
+                        // An underrun is a glitch cpal recovers from by itself
+                        // (a busy CPU): only the others end the stream.
+                        if e.kind() == cpal::ErrorKind::Xrun {
+                            eprintln!("musico: audio underrun");
+                        } else {
+                            *shared.error.lock().unwrap() = Some(e.to_string());
+                        }
+                    }
                 },
                 None,
             )

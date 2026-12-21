@@ -115,9 +115,13 @@ fn perform(backend: &mut impl Backend, playback: &Playback, effect: Effect) {
 fn follow(backend: &mut impl Backend, playback: &mut Playback) {
     let progress = backend.poll();
     if let Some(error) = progress.error {
+        eprintln!("musico: playback stopped: {error}");
         backend.stop();
         playback.fail(error);
         return;
+    }
+    if progress.spliced > 0 || progress.ended {
+        report_early_end(playback);
     }
     for _ in 0..progress.spliced {
         playback.track_ended(true);
@@ -128,6 +132,20 @@ fn follow(backend: &mut impl Backend, playback: &mut Playback) {
         perform(backend, playback, effect);
     } else {
         playback.set_position(progress.position);
+    }
+}
+
+/// Logs a track that ends well before its length, to find out why.
+fn report_early_end(playback: &Playback) {
+    let state = playback.state();
+    let (Some(track), position) = (playback.current(), state.position) else { return };
+    if position + std::time::Duration::from_secs(3) < track.duration {
+        eprintln!(
+            "musico: {} ended at {:.1}s of {:.1}s",
+            track.path.display(),
+            position.as_secs_f64(),
+            track.duration.as_secs_f64()
+        );
     }
 }
 
