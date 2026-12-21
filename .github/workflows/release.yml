@@ -4,6 +4,10 @@
 # (latest.json, signed with the NSH_UPDATE_KEY secret: `nsh keygen`'s .secret). Run by hand (Actions > Release > Run
 # workflow), it only builds and keeps the files as the run's artifacts.
 #
+# A tag's run can only read the build cache its own ref or main saved, so a
+# push to main that changes the dependencies builds too (nothing published)
+# and saves the cache every later tag starts from; tags do not save theirs.
+#
 # Ubuntu 24.04 is the oldest base nsh 0.10 builds on (GTK 4.14), so the
 # builds run on distributions of 2024 and later.
 name: Release
@@ -11,6 +15,13 @@ name: Release
 on:
   push:
     tags: ["v*"]
+    branches: [main]
+    paths:
+      - Cargo.lock
+      - app/nsh.json
+      - app/nsh.lock
+      - .cargo/config.toml
+      - .github/workflows/release.yml
   workflow_dispatch:
 
 env:
@@ -47,6 +58,7 @@ jobs:
           workspaces: |
             . -> target
             app -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: nsh
         run: |
