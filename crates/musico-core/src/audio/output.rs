@@ -107,7 +107,7 @@ impl Output {
                         // An underrun is a glitch cpal recovers from by itself
                         // (a busy CPU): only the others end the stream.
                         if e.kind() == cpal::ErrorKind::Xrun {
-                            eprintln!("musico: audio underrun");
+                            crate::log!("audio underrun");
                         } else {
                             *shared.error.lock().unwrap() = Some(e.to_string());
                         }

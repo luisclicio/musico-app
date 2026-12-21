@@ -28,7 +28,7 @@ impl Mpris {
             .name("musico-mpris".into())
             .spawn(move || mpris_server::zbus::block_on(serve(remote, inbox)));
         if let Err(e) = spawned {
-            eprintln!("musico: MPRIS thread: {e}");
+            crate::log!("MPRIS thread: {e}");
         }
         Mpris { states }
     }
@@ -53,7 +53,7 @@ async fn serve(remote: Remote, inbox: Receiver<State>) {
         .await;
     let player = match built {
         Ok(p) => p,
-        Err(e) => return eprintln!("musico: MPRIS unavailable: {e}"),
+        Err(e) => return crate::log!("MPRIS unavailable: {e}"),
     };
 
     let r = remote.clone();
@@ -65,9 +65,15 @@ async fn serve(remote: Remote, inbox: Receiver<State>) {
     let r = remote.clone();
     player.connect_stop(move |_| r.send(Command::Pause));
     let r = remote.clone();
-    player.connect_next(move |_| r.send(Command::Next));
+    player.connect_next(move |_| {
+        crate::log!("MPRIS: next");
+        r.send(Command::Next)
+    });
     let r = remote.clone();
-    player.connect_previous(move |_| r.send(Command::Previous));
+    player.connect_previous(move |_| {
+        crate::log!("MPRIS: previous");
+        r.send(Command::Previous)
+    });
     let r = remote.clone();
     player.connect_seek(move |p, offset| {
         let to = (p.position().as_micros() + offset.as_micros()).max(0);

@@ -115,7 +115,7 @@ fn perform(backend: &mut impl Backend, playback: &Playback, effect: Effect) {
 fn follow(backend: &mut impl Backend, playback: &mut Playback) {
     let progress = backend.poll();
     if let Some(error) = progress.error {
-        eprintln!("musico: playback stopped: {error}");
+        crate::log!("playback stopped: {error}");
         backend.stop();
         playback.fail(error);
         return;
@@ -140,8 +140,8 @@ fn report_early_end(playback: &Playback) {
     let state = playback.state();
     let (Some(track), position) = (playback.current(), state.position) else { return };
     if position + std::time::Duration::from_secs(3) < track.duration {
-        eprintln!(
-            "musico: {} ended at {:.1}s of {:.1}s",
+        crate::log!(
+            "{} ended at {:.1}s of {:.1}s",
             track.path.display(),
             position.as_secs_f64(),
             track.duration.as_secs_f64()

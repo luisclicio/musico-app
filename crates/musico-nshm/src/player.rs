@@ -192,7 +192,7 @@ impl Player {
         match Client::connect_or_start(&daemon::socket_path(), &musicod_program()) {
             Ok(client) => Self::daemon(client),
             Err(e) => {
-                eprintln!("musico: musicod unavailable ({e}); playing here");
+                musico_core::log!("musicod unavailable ({e}); playing here");
                 Self::new()
             }
         }

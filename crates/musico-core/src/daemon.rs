@@ -227,7 +227,7 @@ fn read_client(stream: UnixStream, shared: &Mutex<Shared>, remote: &Remote, stop
         let request = match serde_json::from_str::<Request>(&text) {
             Ok(r) => r,
             Err(e) => {
-                eprintln!("musicod: bad request: {e}");
+                crate::log!("bad request: {e}");
                 continue;
             }
         };
@@ -238,6 +238,9 @@ fn read_client(stream: UnixStream, shared: &Mutex<Shared>, remote: &Remote, stop
                     sh.queue = tracks.clone();
                     let queue = Event::Queue { tracks: tracks.clone() };
                     sh.broadcast(&queue);
+                }
+                if matches!(command, Command::Next | Command::Previous) {
+                    crate::log!("a client: {command:?}");
                 }
                 remote.send(command);
             }

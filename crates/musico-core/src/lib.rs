@@ -8,6 +8,7 @@ pub mod backend;
 pub mod daemon;
 pub mod engine;
 pub mod library;
+pub mod log;
 #[cfg(target_os = "linux")]
 pub mod mpris;
 pub mod playback;
