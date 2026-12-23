@@ -90,6 +90,21 @@ export function TuiScreen(props: { store: Store }) {
     });
   });
 
+  // A section just opened, once its rows are loaded, starts at the playing
+  // track, or at its first row.
+  let placed: Section | undefined;
+  effect(() => {
+    const s = store.section();
+    if (s === placed || store.tracksSection() !== JSON.stringify(s)) return;
+    if (s.kind === "folder" && store.subfolders.loading()) return;
+    placed = s;
+    untracked(() => {
+      const path = store.playerState().path;
+      const index = path ? items().findIndex((it) => it.kind === "track" && it.track.path === path) : -1;
+      mainAt.set(Math.max(0, index));
+    });
+  });
+
   const title = () => {
     const s = store.section();
     if (store.query().trim()) return tr("tui.searchFor", { query: store.query().trim() });

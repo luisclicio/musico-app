@@ -34,6 +34,17 @@ export function TrackList(props: { store: Store; tracks: LibraryTrack[]; playlis
       }
     });
   });
+  // A section just opened starts at the playing track, centered, or at the
+  // top without it. A reload of the same section keeps its scroll.
+  effect(() => {
+    store.tracksSection();
+    untracked(() => {
+      const path = store.playerState().path;
+      const index = path ? props.tracks.findIndex((t) => t.path === path) : -1;
+      if (index >= 0) list?.scrollToIndex({ index, animated: false, viewPosition: 0.5 });
+      else list?.scrollToOffset({ offset: 0, animated: false });
+    });
+  });
   return (
     <List
       ref={list}

@@ -174,6 +174,20 @@ test("the selection follows the track that plays", async () => {
   expect(screen.some((l) => l.includes("1  Avenida Sul"))).toBe(false);
 });
 
+test("coming back to a list selects the track that plays", async () => {
+  const app = await open("./src/Demo.tsx", pt({ width: 1120, height: 160 }));
+  if (!(await terminal(app))) return;
+  await app.waitFor("text:Avenida Sul · Os Paralelos");
+  await app.keyboard.press("enter");
+  for (let i = 0; i < 5; i++) await app.keyboard.press("n");
+  await app.waitFor("text:Maré Alta · Lívia Torres");
+  await app.keyboard.press(",");
+  await app.waitFor("text:Maré Alta · Lívia Torres", { state: "gone" });
+  await app.keyboard.press("1");
+  await app.waitFor("text:Maré Alta · Lívia Torres");
+  expect((await lines(app)).some((l) => l.includes("▶   6  Maré Alta"))).toBe(true);
+});
+
 test("the terminal shows the language picked", async () => {
   const app = await open("./src/Demo.tsx", { ...big, storage: { "musico.language": "en" } });
   if (!(await terminal(app))) return;

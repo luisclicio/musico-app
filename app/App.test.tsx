@@ -282,6 +282,27 @@ test("favoriting a track keeps the list where it was scrolled", async () => {
   expect(app.layout(row)!.y).toBe(before);
 });
 
+test("coming back to a list shows the track that plays", async () => {
+  const app = await open("./src/Demo.tsx", pt({ width: 1200, height: 460 }));
+  const row = "label:Maré Alta, Lívia Torres";
+  await app.waitFor(row);
+  await app.scroll(row, 200);
+  await app.press(row);
+  await app.wait(300);
+  const inSight = () => {
+    const at = app.layout(row);
+    return !!at && at.y >= 0 && at.y + at.height <= 460 - 72;
+  };
+  for (const away of ["label:Configurações", "label:Favoritas"]) {
+    await app.press(away);
+    await app.wait(400);
+    await app.press("label:Todas as faixas");
+    await app.waitFor("label:Avenida Sul, Os Paralelos");
+    await app.wait(400);
+    expect(inSight()).toBe(true);
+  }
+});
+
 test("on an English system the app is in English", async () => {
   const app = await open("./src/Demo.tsx", { ...wide, locale: "en-US" });
   await app.waitFor("text:Maré Alta");

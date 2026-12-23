@@ -18,13 +18,14 @@ export function Rows<T>(props: {
   let first = 0;
   let last = -1;
   // Keep the selected row in sight, scrolling as little as it takes.
+  const reveal = (index: number) => {
+    if (!list || last < 0 || index < 0 || index >= props.items.length) return;
+    if (index < first) list.scrollToIndex({ index, animated: false, viewPosition: 0 });
+    else if (index > last) list.scrollToIndex({ index, animated: false, viewPosition: 1 });
+  };
   effect(() => {
     const index = props.selected;
-    untracked(() => {
-      if (!list || index < 0 || index >= props.items.length) return;
-      if (index < first) list.scrollToIndex({ index, animated: false, viewPosition: 0 });
-      else if (index > last && last >= 0) list.scrollToIndex({ index, animated: false, viewPosition: 1 });
-    });
+    untracked(() => reveal(index));
   });
   return (
     <List
@@ -35,9 +36,12 @@ export function Rows<T>(props: {
       estimatedItemSize={16}
       class="min-h-0 flex-1"
       onViewableItemsChange={(info) => {
+        const fresh = last < 0;
         const shown = info.viewableItems.map((v) => v.index);
         first = shown.length ? Math.min(...shown) : 0;
         last = shown.length ? Math.max(...shown) : -1;
+        // Rows just shown: the selection may already be past them.
+        if (fresh) untracked(() => reveal(props.selected));
       }}
     >
       {(item, index) => {

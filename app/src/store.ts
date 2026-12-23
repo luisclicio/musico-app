@@ -211,25 +211,30 @@ export function createStore(player: Player, library: Library) {
   const playlists = resource(version, () => library.playlists(), { initialValue: [] as LibraryPlaylist[] });
   const allCount = resource(version, async () => (await library.tracks()).length, { initialValue: 0 });
 
-  /** The tracks of the current section (the search's results while there is a query in "all"). */
-  const tracks = resource(
+  /** The tracks of a section, or what `q` finds in "all". */
+  const loadTracks = async (s: Section, q: string): Promise<LibraryTrack[]> => {
+    switch (s.kind) {
+      case "all":
+        return q ? library.search(q) : library.tracks();
+      case "favorites":
+        return library.playlistTracks(FAVORITES);
+      case "playlist":
+        return library.playlistTracks(s.id);
+      case "folder":
+        return library.tracksIn(s.path);
+      case "settings":
+        return [];
+    }
+  };
+  const listing = resource(
     () => ({ s: section(), q: query().trim(), v: version() }),
-    async ({ s, q }): Promise<LibraryTrack[]> => {
-      switch (s.kind) {
-        case "all":
-          return q ? library.search(q) : library.tracks();
-        case "favorites":
-          return library.playlistTracks(FAVORITES);
-        case "playlist":
-          return library.playlistTracks(s.id);
-        case "folder":
-          return library.tracksIn(s.path);
-        case "settings":
-          return [];
-      }
-    },
-    { initialValue: [] },
+    async ({ s, q }) => ({ section: JSON.stringify(s), tracks: await loadTracks(s, q) }),
+    { initialValue: { section: "", tracks: [] as LibraryTrack[] } },
   );
+  /** The tracks of the current section (the search's results while there is a query in "all"). */
+  const tracks = () => listing().tracks;
+  /** The section `tracks` are from: just after another opens, still the last one's. */
+  const tracksSection = computed(() => listing().section);
 
   /** The folders directly inside the open folder. */
   const subfolders = resource(
@@ -274,6 +279,7 @@ export function createStore(player: Player, library: Library) {
     playlists,
     allCount,
     tracks,
+    tracksSection,
     subfolders,
 
     open(next: Section) {
