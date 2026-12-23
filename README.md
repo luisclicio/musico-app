@@ -42,7 +42,7 @@ Built with [Native Shell](https://nsh.dev) (TSX on a Rust core). Linux first; Wi
 - Closing the window keeps the music playing; Musico stays in the tray.
 - A notification shows the next track while the window is away.
 - MPRIS: the media keys and the desktop's media controls work.
-- `musicod`, a small player service, starts on demand: the window and the terminal control the same player, and one can be closed while the other keeps going. It can be turned off to play inside the app itself.
+- `musicod`, a small player service, starts on demand: the window and the terminal control the same player, and one can be closed while the other keeps going. Quitting the last one stops the music and the service. It can be turned off to play inside the app itself.
 
 **Look and feel**
 - Dark, light or the system's theme; five app colours (blue, lime, violet, coral, aqua).

@@ -42,7 +42,7 @@ Feito com [Native Shell](https://nsh.dev) (TSX sobre um núcleo em Rust). Primei
 - Fechar a janela deixa a música tocando; o Musico fica na bandeja.
 - Uma notificação mostra a próxima faixa enquanto a janela não está à vista.
 - MPRIS: as teclas de mídia e os controles de mídia do desktop funcionam.
-- O `musicod`, um pequeno serviço de player, inicia quando preciso: a janela e o terminal controlam o mesmo player, e um pode ser fechado enquanto o outro continua. Dá para desligá-lo e tocar dentro do próprio app.
+- O `musicod`, um pequeno serviço de player, inicia quando preciso: a janela e o terminal controlam o mesmo player, e um pode ser fechado enquanto o outro continua. Ao sair do último, a música e o serviço param. Dá para desligá-lo e tocar dentro do próprio app.
 
 **Aparência**
 - Tema escuro, claro ou o do sistema; cinco cores para o app (azul, lima, violeta, coral, aqua).

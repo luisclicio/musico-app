@@ -108,7 +108,7 @@ command -v update-desktop-database > /dev/null 2>&1 && update-desktop-database -
 
 if [ -n "$current" ]; then
   say "updated $current -> $version."
-  say "A musicod still running keeps the old version until Musico is closed for a while."
+  say "A musicod still running keeps the old version until Musico is closed."
 else
   say "installed Musico $version: run \`musico\` (or \`musico --tui\` in a terminal)."
 fi

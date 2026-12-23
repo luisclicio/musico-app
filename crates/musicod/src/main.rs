@@ -3,8 +3,8 @@
 //! `musico_core::daemon` for the protocol.
 //!
 //! `musicod [--socket PATH] [--silent]`: `--silent` plays on a clock instead
-//! of the sound card (tests, trying the protocol). It exits after 5 minutes
-//! with no client and nothing playing.
+//! of the sound card (tests, trying the protocol). It exits when its
+//! last client leaves, even while playing.
 
 use std::{path::PathBuf, process::ExitCode};
 
