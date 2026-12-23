@@ -301,12 +301,12 @@ export function createStore(player: Player, library: Library) {
 
     /**
      * Play and pause; with nothing loaded yet, plays the list on screen
-     * from its first track.
+     * from its first track, or from any of them with shuffle on.
      */
     toggle() {
       if (playerState().index >= 0) return player.toggle();
       const list = section().kind === "settings" ? [] : tracks();
-      if (list.length) this.play(list, 0);
+      if (list.length) this.play(list, playerState().shuffle ? Math.floor(Math.random() * list.length) : 0);
     },
     /** Whether `toggle` has something to play. */
     canPlay: () => playerState().index >= 0 || (section().kind !== "settings" && tracks().length > 0),

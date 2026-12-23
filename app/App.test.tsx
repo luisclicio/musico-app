@@ -216,6 +216,19 @@ test("with nothing chosen, play plays the list on screen from the top", async ()
   expect(app.texts().filter((t) => t === "Avenida Sul").length).toBe(2);
 });
 
+test("with nothing chosen and shuffle on, play starts at any track", async () => {
+  // Each try starts at the first of the 6 tracks by chance 1 time in 6.
+  let first = true;
+  for (let i = 0; i < 10 && first; i++) {
+    const app = await open("./src/Demo.tsx", pt(wide));
+    await app.press("label:Aleatório");
+    await app.press("label:Tocar");
+    await app.waitFor("label:Pausar");
+    first = app.texts().filter((t) => t === "Avenida Sul").length === 2;
+  }
+  expect(first).toBe(false);
+});
+
 test("a track's menu shows its details", async () => {
   const app = await open("./src/Demo.tsx", pt(wide));
   await app.press("label:Ações de Café Frio");
